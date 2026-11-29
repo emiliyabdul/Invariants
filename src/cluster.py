@@ -227,6 +227,38 @@ def plot_crosstab_heatmap(aligned_ct, ari, agreement, out):
     fig.tight_layout()
     fig.savefig(out)
     plt.close(fig)
+    
+    
+def plot_k_grid(X_pca, k_list = (2, 3, 5), seed = SEED, n_init = N_INIT, out = Path("results/cluster/pca_clusters_grid.pdf"),):
+    """Side-by-side 2D PCA scatter plots comparing cluster partitions across candidate k values."""
+    fig, axes = plt.subplots(1, len(k_list), figsize=(4.4 * len(k_list), 3.8), sharex=True, sharey=True)
+    cmap = plt.get_cmap("tab10")
+
+    for ax, k in zip(axes, k_list):
+        labels, centroids = fit_kmeans(X_pca, k, seed=seed, n_init=n_init)
+        sil = compute_silhouette(X_pca, labels, seed=seed)
+
+        for c in range(k):
+            mask = labels == c
+            ax.scatter(
+                X_pca[mask, 0], X_pca[mask, 1],
+                s=5, alpha=0.5, color=cmap(c % 10),
+                label=f"C{c} ({mask.mean():.0%})",
+                rasterized=True,
+            )
+
+        ax.scatter(
+            centroids[:, 0], centroids[:, 1],
+            s=85, c="black", marker="X", edgecolor="white", linewidth=0.7, zorder=5,
+        )
+        ax.set(xlabel="PC1 (40% var.)", title=f"k = {k} (silhouette = {sil:.3f})")
+        _style_ax(ax)
+        ax.legend(frameon=False, fontsize=7.5, markerscale=1.8, loc="best")
+
+    axes[0].set_ylabel("PC2 (10% var.)")
+    fig.tight_layout()
+    fig.savefig(out)
+    plt.close(fig)
 
 
 def main(pca_path, scaled_path, data_dir, out_dir):
