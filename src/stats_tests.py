@@ -193,3 +193,95 @@ def plot_tc_stratified(y, labels, strata, out):
     plt.close(fig)
 
 
+def main(clean_path, pca_path, labels_path, y_path, out_dir):
+    elements = pd.read_csv(clean_path, usecols=["number_of_elements"])["number_of_elements"]
+    strata = elements.clip(*STRATA_RANGE).to_numpy()
+    labels = np.load(labels_path)
+    y = np.load(y_path)
+    X_pca = np.load(pca_path)
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    tests = []
+
+    # ---- primary 1: does cluster matter beyond element count? ----
+    h_strat, p_strat = stratified_permutation(y, labels, strata, N_PERM, SEED)
+    eps = epsilon_squared(h_strat / len(np.unique(strata)), len(y))
+    tests.append({"tier": "primary", "test": "stratified permutation (within element count)",
+                  "comparison": "all 5 clusters", "statistic": h_strat, "p_raw": p_strat,
+                  "p_corrected": p_strat, "effect_size": eps, "effect": effect_band(eps),
+                  "ci_low": np.nan, "ci_high": np.nan, "n": len(y)})
+
+    # ---- primary 2: the one cluster that beat the 3.5 noise baseline ----
+    inside = y[labels == HEADLINE_CLUSTER]
+    outside = y[labels != HEADLINE_CLUSTER]
+    u, p_u = mannwhitneyu(inside, outside, alternative="two-sided")
+    rank_biserial = 1 - 2 * u / (len(inside) * len(outside))
+    lo, hi = median_diff_ci(inside, outside, N_BOOT, SEED)
+    tests.append({"tier": "primary", "test": "Mann-Whitney U",
+                  "comparison": f"C{HEADLINE_CLUSTER} vs rest", "statistic": u, "p_raw": p_u,
+                  "p_corrected": p_u, "effect_size": abs(rank_biserial),
+                  "effect": "rank-biserial", "ci_low": lo, "ci_high": hi, "n": len(y)})
+
+    # ---- secondary 1: the naive, confounded version ----
+    h_all, p_all = kruskal(*[y[labels == c] for c in np.unique(labels)])
+    eps_all = epsilon_squared(h_all, len(y))
+    tests.append({"tier": "secondary", "test": "Kruskal-Wallis (not stratified)",
+                  "comparison": "all 5 clusters", "statistic": h_all, "p_raw": p_all,
+                  "p_corrected": p_all, "effect_size": eps_all, "effect": effect_band(eps_all),
+                  "ci_low": np.nan, "ci_high": np.nan, "n": len(y)})
+
+    # ---- secondary 2: which pairs differ ----
+    dunn = dunn_test(y, labels)
+    for row in dunn.to_dict("records"):
+        tests.append({"tier": "secondary", "test": "Dunn post-hoc (Holm)", **row,
+                      "effect_size": np.nan, "effect": "median difference (K)"})
+
+    # ---- sensitivity A: drop the clusters that failed the 3.5 noise baseline ----
+    keep = np.isin(labels, STABLE_CLUSTERS)
+    h_s, p_s = stratified_permutation(y[keep], labels[keep], strata[keep], N_PERM, SEED)
+    eps_s = epsilon_squared(h_s / len(np.unique(strata[keep])), int(keep.sum()))
+    tests.append({"tier": "sensitivity", "test": "stratified permutation, stable clusters only",
+                  "comparison": "C1, C2, C4", "statistic": h_s, "p_raw": p_s,
+                  "p_corrected": p_s, "effect_size": eps_s, "effect": effect_band(eps_s),
+                  "ci_low": np.nan, "ci_high": np.nan, "n": int(keep.sum())})
+
+    # ---- sensitivity B: drop points sitting on a cluster border ----
+    core = silhouette_samples(X_pca, labels) > 0
+    h_c, p_c = stratified_permutation(y[core], labels[core], strata[core], N_PERM, SEED)
+    eps_c = epsilon_squared(h_c / len(np.unique(strata[core])), int(core.sum()))
+    tests.append({"tier": "sensitivity", "test": "stratified permutation, core points only",
+                  "comparison": "silhouette > 0", "statistic": h_c, "p_raw": p_c,
+                  "p_corrected": p_c, "effect_size": eps_c, "effect": effect_band(eps_c),
+                  "ci_low": np.nan, "ci_high": np.nan, "n": int(core.sum())})
+
+    # ---- context: the confound itself, stated openly ----
+    rho, p_rho = spearmanr(elements, y)
+    tests.append({"tier": "context", "test": "Spearman correlation",
+                  "comparison": "number_of_elements vs Tc", "statistic": rho, "p_raw": p_rho,
+                  "p_corrected": p_rho, "effect_size": abs(rho), "effect": "rho",
+                  "ci_low": np.nan, "ci_high": np.nan, "n": len(y)})
+
+    tests_df = pd.DataFrame(tests)
+    profile = cluster_profile(y, labels, elements.to_numpy())
+    strata_df = strata_table(strata, labels)
+    tests_df.to_csv(out_dir / "tests_table.csv", index=False)
+    profile.to_csv(out_dir / "cluster_tc_profile.csv", index=False)
+    strata_df.to_csv(out_dir / "strata_table.csv", index=False)
+    plot_tc_by_cluster(y, labels, profile, out_dir / "tc_by_cluster.pdf")
+    plot_tc_stratified(y, labels, strata, out_dir / "tc_by_cluster_stratified.pdf")
+
+    print("element-count strata used for the permutation test")
+    print(strata_df.to_string(index=False))
+
+    print("\ncluster Tc profile (ordered by median)")
+    print(profile.round(3).to_string(index=False))
+    print(f"\ntests (alpha = {ALPHA}, {N_PERM} permutations, {N_BOOT} bootstrap draws)")
+    print(tests_df.round(4).to_string(index=False))
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:] or [ROOT / "results/data/clean.csv", ROOT / "results/data/X_pca.npy",
+                            ROOT / "results/data/labels.npy", ROOT / "results/data/y.npy",
+                            ROOT / "results/stats"]
+    main(*args)
