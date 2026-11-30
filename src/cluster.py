@@ -372,6 +372,21 @@ ARI_BANDS = ((0.90, "excellent"), (0.75, "good"), (0.60, "moderate"))
 JACCARD_BANDS = ((0.85, "highly stable"), (0.75, "stable"), (0.60, "uncertain"))
 
 
+def band(score, bands, worst):
+    """Map a score to one of the interpretation bands fixed above."""
+    for cut, name in bands:
+        if score > cut:
+            return name
+    return worst
+
+
+def compare(ref_labels, new_labels, variant, repeat):
+    """One row of stability.csv: how far this re-run moved from the reference."""
+    accuracy, _ = compute_agreement(ref_labels, new_labels)
+    return {"variant": variant, "repeat": repeat,
+            "ari": compute_ari(ref_labels, new_labels), "agreement": accuracy}
+
+
 if __name__ == "__main__":
     args = sys.argv[1:] or [ROOT / "results/data/X_pca.npy", 
                             ROOT / "results/data/X_scaled.npy", 
