@@ -34,3 +34,23 @@ EFFECT_BANDS = ((0.14, "large"), (0.06, "medium"), (0.01, "small"))
 COLOR = "#2a6fb0"
 
 
+def effect_band(epsilon_squared):
+    """Name the effect size using bands fixed before the run."""
+    for cut, name in EFFECT_BANDS:
+        if epsilon_squared >= cut:
+            return name
+    return "negligible"
+
+
+def holm(pvalues):
+    """Holm-Bonferroni step-down correction for multiple comparisons."""
+    p = np.asarray(pvalues)
+    order = np.argsort(p)
+    adjusted = np.empty(len(p))
+    running = 0.0
+    for rank, i in enumerate(order):
+        running = max(running, (len(p) - rank) * p[i])
+        adjusted[i] = min(running, 1.0)
+    return adjusted
+
+
