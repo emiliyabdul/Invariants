@@ -348,23 +348,10 @@ def main(pca_path, scaled_path, data_dir, out_dir):
 # =============================================================================
 # 3.5 Stability check
 #
-# The partition above is one run on one sample. This section re-runs it under
-# small changes and measures how far the grouping moves from the reference.
-#
-#   seed            different random starting centroids
-#   bootstrap       resample the rows with replacement -- the only variation
-#                   that perturbs the DATA, so the only one that can really fail
-#   K1_vs_K2        cluster the 81 scaled features instead of the 12 PCA scores
-#   pca_components  cut PCA at 80% / 90% / 95% of variance
-#   null_bootstrap  the same bootstrap on column-shuffled data, which has no
-#                   joint structure. Without it a high ARI has no scale.
-#
-# Scoring reuses compute_ari / compute_agreement / build_crosstab from above, so
-# cluster IDs are never compared directly. Global ARI can stay high while one
-# cluster dissolves, so the bootstrap also reports a per-cluster Jaccard.
-#
-# The bands are fixed HERE, before the run, so the verdict cannot be chosen
-# after seeing the numbers.
+# Re-run the partition under seed, bootstrap, K1-vs-K2 and PCA-cut changes, plus
+# a shuffled-data null that gives the scores a scale. Each run is compared with
+# compute_ari, so cluster IDs never matter; the bootstrap also reports a
+# per-cluster Jaccard, since overall ARI hides one cluster dissolving.
 # =============================================================================
 
 N_BOOTSTRAP = 100

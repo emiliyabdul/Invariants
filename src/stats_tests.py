@@ -1,14 +1,8 @@
 """Do the clusters differ in critical temperature, and by how much?
 
-Every test below was fixed before any Tc-by-cluster number was computed, because
-`number_of_elements` alone predicts Tc (Spearman 0.699) and also drives PC1
-(r = 0.880), so an unstratified test is significant before it is run.
-
-Order of evidence:
-  primary     stratified permutation test  -> does cluster matter BEYOND element count?
-              C4 vs the rest               -> the one cluster that beat the 3.5 noise baseline
-  secondary   plain Kruskal-Wallis, Dunn post-hoc, effect sizes with CIs
-  sensitivity stable clusters only, core points only
+Tests are fixed here before any Tc-by-cluster number is looked at, because
+number_of_elements predicts Tc on its own. The primary test therefore permutes
+within element-count strata; Dunn, effect sizes and two sensitivity runs follow.
 """
 import sys
 from pathlib import Path
