@@ -167,6 +167,7 @@ def test_evaluate_k_range_and_main_outputs(tmp_path):
     assert (cluster_out / "pca_clusters.pdf").stat().st_size > 0
     assert (cluster_out / "k1_k2_crosstab.pdf").stat().st_size > 0
 
+
 # 3.5 stability tests
 def test_silhouette_per_cluster_matches_sklearn():
     X, labels = make_blobs(n_samples=60, centers=3, cluster_std=1.2, random_state=0)
@@ -204,3 +205,10 @@ def test_summarise_matches_numpy():
     assert row["std"] == pytest.approx(values.std(ddof=1))
     assert row["lo_2.5"] == pytest.approx(np.percentile(values, 2.5))
     assert row["hi_97.5"] == pytest.approx(np.percentile(values, 97.5))
+
+
+def test_stability_error_cases_raise():
+    with pytest.raises(ValueError):
+        jaccard_per_cluster(np.array([0, 1, 0]), np.array([0, 1]))
+    with pytest.raises(ValueError):
+        bootstrap_labels(np.ones((5, 2)), k=9, seed=0)
