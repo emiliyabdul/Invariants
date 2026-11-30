@@ -119,3 +119,30 @@ def dunn_test(y, labels):
     return out
 
 
+def strata_table(strata, labels):
+    """Size of each element-count stratum and how many clusters it contains.
+
+    A stratified test can only compare clusters that co-occur inside a stratum, and
+    shuffling inside a stratum needs enough materials there, so both are reported.
+    """
+    rows = []
+    for s in np.unique(strata):
+        mask = strata == s
+        counts = np.bincount(labels[mask], minlength=labels.max() + 1)
+        rows.append({"elements": int(s), "materials": int(mask.sum()),
+                     "clusters_present": int((counts >= 20).sum())})
+    return pd.DataFrame(rows)
+
+
+def cluster_profile(y, labels, strata):
+    """Median Tc, spread and typical element count for each cluster."""
+    rows = []
+    for c in np.unique(labels):
+        mask = labels == c
+        rows.append({"cluster": c, "n": int(mask.sum()),
+                     "median_tc": np.median(y[mask]), "mean_tc": y[mask].mean(),
+                     "q25": np.percentile(y[mask], 25), "q75": np.percentile(y[mask], 75),
+                     "median_elements": np.median(strata[mask])})
+    return pd.DataFrame(rows).sort_values("median_tc")
+
+
