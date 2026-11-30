@@ -73,3 +73,10 @@ def test_dunn_z_matches_manual_rank_formula():
         z = (ra.mean() - rb.mean()) / se
         assert table.loc[f"C{a} vs C{b}", "statistic"] == pytest.approx(z)
         assert table.loc[f"C{a} vs C{b}", "p_raw"] == pytest.approx(2 * norm.sf(abs(z)))
+
+
+def test_median_diff_ci_on_constant_samples():
+    # every resample of a constant array has the same median, so the interval collapses
+    lo, hi = median_diff_ci(np.full(40, 5.0), np.full(40, 1.0), n_boot=100, seed=0)
+    assert lo == pytest.approx(4.0)
+    assert hi == pytest.approx(4.0)
