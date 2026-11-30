@@ -49,3 +49,14 @@ def test_stratified_permutation_statistic_matches_scipy():
     assert observed == pytest.approx(reference)
     # p can never be smaller than its floor of 1 / (n_perm + 1)
     assert p == pytest.approx(max(p, 1 / 51))
+
+
+def test_holm_matches_hand_computed():
+    # no Holm implementation is installed, so the expected values are worked out by hand:
+    # sorted p = .001 .004 .01 .2, multipliers 4 3 2 1, then made monotone non-decreasing
+    p = np.array([0.01, 0.2, 0.001, 0.004])
+    assert holm(p) == pytest.approx([0.02, 0.2, 0.004, 0.012])
+    # a single test is left untouched
+    assert holm(np.array([0.03])) == pytest.approx([0.03])
+    # everything is capped at 1
+    assert holm(np.array([0.6, 0.7])) == pytest.approx([1.0, 1.0])
