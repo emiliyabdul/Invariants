@@ -342,6 +342,8 @@ def main(pca_path, scaled_path, data_dir, out_dir):
     per_cluster.to_csv(out_dir / "cluster_silhouette.csv", index=False)
     print("\nper-cluster silhouette (subsample of 5000)")
     print(per_cluster.round(4).to_string(index=False))
+
+    run_stability(X_pca, X_scaled, labels_pca, k, out_dir)
     
 # =============================================================================
 # 3.5 Stability check
@@ -415,6 +417,97 @@ def summarise(scores_by_group, bands, worst, key):
                      "lo_2.5": np.percentile(v, 2.5), "hi_97.5": np.percentile(v, 97.5),
                      "verdict": band(v.mean(), bands, worst)})
     return pd.DataFrame(rows)
+
+
+def plot_stability(stability_df, jaccards, cluster_df, null_jaccards, out):
+    """Left: ARI under each variation. Right: per-cluster Jaccard over the resamples."""
+    fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.4))
+    cmap = plt.get_cmap("tab10")
+
+    variants = list(dict.fromkeys(stability_df["variant"]))
+    boxes = axes[0].boxplot([stability_df.loc[stability_df["variant"] == v, "ari"].to_numpy()
+                             for v in variants], patch_artist=True, widths=0.55)
+    for patch, variant in zip(boxes["boxes"], variants):
+        patch.set_facecolor(ALT_COLOR if variant == "null_bootstrap" else COLOR)
+    axes[0].set_xticks(range(1, len(variants) + 1), variants, rotation=18, ha="right", fontsize=8)
+    axes[0].set(ylabel="ARI vs the reference partition", title="Agreement under each variation")
+
+    k = jaccards.shape[1]
+    boxes = axes[1].boxplot([jaccards[:, c] for c in range(k)], patch_artist=True, widths=0.55)
+    for c, patch in enumerate(boxes["boxes"]):
+        patch.set_facecolor(cmap(c % 10))
+    axes[1].set_xticks(range(1, k + 1),
+                       [f"C{row.cluster}\n(n={row.n:,})" for row in cluster_df.itertuples()],
+                       fontsize=8)
+    axes[1].axhline(np.percentile(null_jaccards, 2.5, axis=0).min(), color=ALT_COLOR,
+                    lw=1.3, ls="--", label="worst a noise cluster manages")
+    axes[1].legend(frameon=False, fontsize=7.5, loc="lower right")
+    axes[1].set(ylabel="Jaccard overlap with the reference cluster",
+                title=f"Per-cluster stability, {jaccards.shape[0]} bootstrap resamples")
+
+    for ax, bands in zip(axes, (ARI_BANDS, JACCARD_BANDS)):
+        for patch in ax.patches:
+            patch.set_alpha(0.6)
+        for cut, name in bands:
+            ax.axhline(cut, color="#999999", lw=0.9, ls="--")
+            ax.text(0.01, cut, name, transform=ax.get_yaxis_transform(),
+                    fontsize=7, va="bottom", color="#666666")
+        ax.set_ylim(0, 1.06)
+        _style_ax(ax)
+
+    fig.tight_layout()
+    fig.savefig(out)
+    plt.close(fig)
+
+
+def run_stability(X_pca, X_scaled, ref_labels, k, out_dir):
+    """Re-run the clustering under every variation and score each run against the reference."""
+    runs = []
+    for r in range(N_REPEATS):
+        runs.append(("seed", r, fit_kmeans(X_pca, k, SEED + 100 + r, N_INIT)[0]))
+        runs.append(("K1_vs_K2", r, fit_kmeans(X_scaled, k, SEED + 200 + r, N_INIT)[0]))
+    for r in range(N_BOOTSTRAP):
+        runs.append(("bootstrap", r, bootstrap_labels(X_pca, k, SEED + 300 + r)))
+    for n in COMPONENT_VARIANTS:
+        if n >= min(X_scaled.shape):   # fewer features than the variant asks for
+            continue
+        X_alt = PCA(n_components=n, random_state=SEED).fit_transform(X_scaled)
+        runs.append(("pca_components", n, fit_kmeans(X_alt, k, SEED, N_INIT)[0]))
+
+    rows = [compare(ref_labels, labels, variant, r) for variant, r, labels in runs]
+    jaccards = np.array([jaccard_per_cluster(ref_labels, labels)
+                         for variant, _, labels in runs if variant == "bootstrap"])
+
+    # null baseline: the same bootstrap on data whose columns were shuffled apart
+    rng = np.random.default_rng(SEED)
+    X_null = np.column_stack([rng.permutation(col) for col in X_pca.T])
+    null_ref = fit_kmeans(X_null, k, SEED, N_INIT)[0]
+    null_runs = [bootstrap_labels(X_null, k, SEED + 700 + r) for r in range(N_BOOTSTRAP)]
+    rows += [compare(null_ref, labels, "null_bootstrap", r) for r, labels in enumerate(null_runs)]
+    null_jaccards = np.array([jaccard_per_cluster(null_ref, labels) for labels in null_runs])
+
+    stability_df = pd.DataFrame(rows)
+    variant_df = summarise({v: g["ari"].to_numpy() for v, g in stability_df.groupby("variant", sort=False)},
+                           ARI_BANDS, "unstable", "variant")
+    cluster_df = summarise({c: jaccards[:, c] for c in range(k)},
+                           JACCARD_BANDS, "not a cluster", "cluster")
+    cluster_df["n"] = pd.Series(ref_labels).value_counts().sort_index().to_numpy()
+
+    # a cluster only counts as real if it is steadier than the same clusters cut out of noise
+    cluster_df["null_mean"] = null_jaccards.mean()
+    cluster_df["null_lo_2.5"] = np.percentile(null_jaccards, 2.5, axis=0).min()
+    cluster_df["beats_null"] = ((cluster_df["mean"] > cluster_df["null_mean"])
+                                & (cluster_df["lo_2.5"] > cluster_df["null_lo_2.5"]))
+
+    stability_df.to_csv(out_dir / "stability.csv", index=False)
+    variant_df.to_csv(out_dir / "stability_summary.csv", index=False)
+    cluster_df.to_csv(out_dir / "cluster_stability.csv", index=False)
+    plot_stability(stability_df, jaccards, cluster_df, null_jaccards, out_dir / "stability.pdf")
+
+    print("\nstability by variant (ARI against the reference partition)")
+    print(variant_df.round(4).to_string(index=False))
+    print("\nper-cluster stability over bootstrap resamples")
+    print(cluster_df.round(4).to_string(index=False))
 
 
 if __name__ == "__main__":
