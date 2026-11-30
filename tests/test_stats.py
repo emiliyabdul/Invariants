@@ -80,3 +80,14 @@ def test_median_diff_ci_on_constant_samples():
     lo, hi = median_diff_ci(np.full(40, 5.0), np.full(40, 1.0), n_boot=100, seed=0)
     assert lo == pytest.approx(4.0)
     assert hi == pytest.approx(4.0)
+
+
+def test_strata_table_matches_pandas_crosstab():
+    strata = np.repeat([2, 3, 4], 40)
+    labels = np.tile(np.repeat([0, 1, 2, 3], 10), 3)
+    ours = strata_table(strata, labels).set_index("elements")
+
+    reference = pd.crosstab(pd.Series(strata), pd.Series(labels))
+    for s in reference.index:
+        assert ours.loc[s, "materials"] == pytest.approx(reference.loc[s].sum())
+        assert ours.loc[s, "clusters_present"] == pytest.approx((reference.loc[s] >= 20).sum())
