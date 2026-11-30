@@ -29,3 +29,9 @@ def test_kruskal_h_matches_scipy():
     ours = kruskal_h(rankdata(y), labels)
     reference = kruskal(*[y[labels == c] for c in np.unique(labels)]).statistic
     assert ours == pytest.approx(reference)
+
+
+def test_epsilon_squared_matches_scipy_h():
+    y, labels = _no_tie_sample(seed=3)
+    reference = kruskal(*[y[labels == c] for c in np.unique(labels)]).statistic
+    assert epsilon_squared(reference, len(y)) == pytest.approx(reference / (len(y) - 1))
