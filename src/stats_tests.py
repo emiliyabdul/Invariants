@@ -146,3 +146,50 @@ def cluster_profile(y, labels, strata):
     return pd.DataFrame(rows).sort_values("median_tc")
 
 
+def plot_tc_by_cluster(y, labels, profile, out):
+    """Tc per cluster, ordered by median, because 3.5 showed this is a gradient."""
+    order = profile["cluster"].tolist()
+    fig, ax = plt.subplots(figsize=(7, 4))
+    boxes = ax.boxplot([y[labels == c] for c in order], patch_artist=True,
+                       widths=0.55, showfliers=False)
+    cmap = plt.get_cmap("tab10")
+    for c, patch in zip(order, boxes["boxes"]):
+        patch.set_facecolor(cmap(c % 10))
+        patch.set_alpha(0.6)
+    ax.set_xticks(range(1, len(order) + 1),
+                  [f"C{c}\n(n={int(profile.loc[profile.cluster == c, 'n'].iloc[0]):,})"
+                   for c in order], fontsize=8)
+    ax.set(ylabel="critical temperature (K)",
+           title="Tc by cluster, ordered by median")
+    ax.spines[["top", "right"]].set_visible(False)
+    ax.grid(color="#e5e5e5", lw=0.6)
+    ax.set_axisbelow(True)
+    fig.tight_layout()
+    fig.savefig(out)
+    plt.close(fig)
+
+
+def plot_tc_stratified(y, labels, strata, out):
+    """The key figure: does cluster still separate Tc inside one element count?"""
+    values = np.unique(strata)
+    fig, axes = plt.subplots(1, len(values), figsize=(2.5 * len(values), 3.8), sharey=True)
+    cmap = plt.get_cmap("tab10")
+    for ax, s in zip(axes, values):
+        mask = strata == s
+        present = [c for c in np.unique(labels) if (mask & (labels == c)).sum() >= 20]
+        boxes = ax.boxplot([y[mask & (labels == c)] for c in present], patch_artist=True,
+                           widths=0.6, showfliers=False)
+        for c, patch in zip(present, boxes["boxes"]):
+            patch.set_facecolor(cmap(c % 10))
+            patch.set_alpha(0.6)
+        ax.set_xticks(range(1, len(present) + 1), [f"C{c}" for c in present], fontsize=8)
+        ax.set(title=f"{s} elements\n(n={int(mask.sum()):,})")
+        ax.spines[["top", "right"]].set_visible(False)
+        ax.grid(color="#e5e5e5", lw=0.6)
+        ax.set_axisbelow(True)
+    axes[0].set_ylabel("critical temperature (K)")
+    fig.tight_layout()
+    fig.savefig(out)
+    plt.close(fig)
+
+
