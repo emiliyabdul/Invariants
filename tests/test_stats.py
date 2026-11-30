@@ -60,3 +60,16 @@ def test_holm_matches_hand_computed():
     assert holm(np.array([0.03])) == pytest.approx([0.03])
     # everything is capped at 1
     assert holm(np.array([0.6, 0.7])) == pytest.approx([1.0, 1.0])
+
+
+def test_dunn_z_matches_manual_rank_formula():
+    y, labels = _no_tie_sample(seed=11, n=60, groups=3)
+    table = dunn_test(y, labels).set_index("comparison")
+
+    ranks, n = rankdata(y), len(y)
+    for a, b in ((0, 1), (0, 2), (1, 2)):
+        ra, rb = ranks[labels == a], ranks[labels == b]
+        se = np.sqrt(n * (n + 1) / 12 * (1 / len(ra) + 1 / len(rb)))
+        z = (ra.mean() - rb.mean()) / se
+        assert table.loc[f"C{a} vs C{b}", "statistic"] == pytest.approx(z)
+        assert table.loc[f"C{a} vs C{b}", "p_raw"] == pytest.approx(2 * norm.sf(abs(z)))
