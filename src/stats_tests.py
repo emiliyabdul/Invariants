@@ -76,3 +76,25 @@ def median_diff_ci(a, b, n_boot, seed):
     return np.percentile(diffs, 2.5), np.percentile(diffs, 97.5)
 
 
+def stratified_permutation(y, labels, strata, n_perm, seed):
+    """Permute Tc inside each element-count stratum, so element count is held fixed.
+
+    Anything left after that cannot be explained by element count. The statistic is
+    the Kruskal-Wallis H summed over strata.
+    """
+    ranks, groups = [], []
+    for s in np.unique(strata):
+        mask = strata == s
+        ranks.append(rankdata(y[mask]))
+        groups.append(labels[mask])
+
+    observed = sum(kruskal_h(r, g) for r, g in zip(ranks, groups))
+    rng = np.random.default_rng(seed)
+    at_least_as_extreme = 0
+    for _ in range(n_perm):
+        total = sum(kruskal_h(rng.permutation(r), g) for r, g in zip(ranks, groups))
+        if total >= observed:
+            at_least_as_extreme += 1
+    return observed, (at_least_as_extreme + 1) / (n_perm + 1)
+
+
