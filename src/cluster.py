@@ -3,6 +3,7 @@
 
 from scipy.optimize import linear_sum_assignment
 from sklearn.cluster import KMeans
+from sklearn.decomposition import PCA
 import pandas as pd
 from scipy.spatial.distance import cdist
 import matplotlib
