@@ -387,6 +387,13 @@ def compare(ref_labels, new_labels, variant, repeat):
             "ari": compute_ari(ref_labels, new_labels), "agreement": accuracy}
 
 
+def jaccard_per_cluster(ref_labels, new_labels):
+    """Best Jaccard overlap of each reference cluster with any new cluster."""
+    ct = build_crosstab(ref_labels, new_labels).to_numpy()
+    union = ct.sum(axis=1, keepdims=True) + ct.sum(axis=0, keepdims=True) - ct
+    return (ct / union).max(axis=1)
+
+
 if __name__ == "__main__":
     args = sys.argv[1:] or [ROOT / "results/data/X_pca.npy", 
                             ROOT / "results/data/X_scaled.npy", 
