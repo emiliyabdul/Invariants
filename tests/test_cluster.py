@@ -176,3 +176,13 @@ def test_silhouette_per_cluster_matches_sklearn():
     for c in range(3):
         assert ours.loc[c, "mean_silhouette"] == pytest.approx(reference[labels == c].mean())
         assert ours.loc[c, "share_negative"] == pytest.approx((reference[labels == c] < 0).mean())
+
+
+def test_jaccard_per_cluster_matches_scipy():
+    ref = np.array([0, 0, 0, 1, 1, 2, 2, 2, 2])
+    new = np.array([1, 1, 2, 0, 0, 2, 2, 2, 1])
+    ours = jaccard_per_cluster(ref, new)
+    for c in np.unique(ref):
+        # scipy returns the Jaccard DISTANCE between two boolean masks
+        best = max(1.0 - jaccard(ref == c, new == d) for d in np.unique(new))
+        assert ours[c] == pytest.approx(best)
