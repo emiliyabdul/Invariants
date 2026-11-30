@@ -186,3 +186,12 @@ def test_jaccard_per_cluster_matches_scipy():
         # scipy returns the Jaccard DISTANCE between two boolean masks
         best = max(1.0 - jaccard(ref == c, new == d) for d in np.unique(new))
         assert ours[c] == pytest.approx(best)
+
+
+def test_bootstrap_labels_matches_pairwise_distances_argmin():
+    X, _ = make_blobs(n_samples=50, centers=3, cluster_std=0.6, random_state=1)
+    ours = bootstrap_labels(X, 3, seed=7)
+
+    rng = np.random.default_rng(7)
+    _, centroids = fit_kmeans(X[rng.integers(0, len(X), len(X))], 3, 7, N_INIT)
+    assert np.array_equal(ours, pairwise_distances_argmin(X, centroids))
