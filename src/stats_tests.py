@@ -54,3 +54,25 @@ def holm(pvalues):
     return adjusted
 
 
+def kruskal_h(ranks, labels):
+    """Kruskal-Wallis H from ranks that are already computed."""
+    n = len(ranks)
+    sums = np.bincount(labels, weights=ranks)
+    counts = np.bincount(labels)
+    nonempty = counts > 0
+    return 12.0 / (n * (n + 1)) * np.sum(sums[nonempty] ** 2 / counts[nonempty]) - 3 * (n + 1)
+
+
+def epsilon_squared(h, n):
+    """Effect size for Kruskal-Wallis: the share of rank variance explained."""
+    return h / (n - 1)
+
+
+def median_diff_ci(a, b, n_boot, seed):
+    """Bootstrap percentile interval for the difference of two medians."""
+    rng = np.random.default_rng(seed)
+    diffs = (np.median(rng.choice(a, (n_boot, len(a))), axis=1)
+             - np.median(rng.choice(b, (n_boot, len(b))), axis=1))
+    return np.percentile(diffs, 2.5), np.percentile(diffs, 97.5)
+
+
