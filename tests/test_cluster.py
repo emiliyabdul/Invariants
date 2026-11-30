@@ -195,3 +195,12 @@ def test_bootstrap_labels_matches_pairwise_distances_argmin():
     rng = np.random.default_rng(7)
     _, centroids = fit_kmeans(X[rng.integers(0, len(X), len(X))], 3, 7, N_INIT)
     assert np.array_equal(ours, pairwise_distances_argmin(X, centroids))
+
+
+def test_summarise_matches_numpy():
+    values = np.linspace(0.4, 1.0, 25)
+    row = summarise({"v": values}, ARI_BANDS, "unstable", "variant").iloc[0]
+    assert row["mean"] == pytest.approx(values.mean())
+    assert row["std"] == pytest.approx(values.std(ddof=1))
+    assert row["lo_2.5"] == pytest.approx(np.percentile(values, 2.5))
+    assert row["hi_97.5"] == pytest.approx(np.percentile(values, 97.5))
