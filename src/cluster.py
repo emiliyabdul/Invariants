@@ -394,6 +394,18 @@ def jaccard_per_cluster(ref_labels, new_labels):
     return (ct / union).max(axis=1)
 
 
+def bootstrap_labels(X, k, seed):
+    """Fit on a resample of the rows, then relabel every original row.
+
+    ARI compares two labelings of the same objects, but a bootstrap sample
+    repeats some rows and drops about 37% of them, so the fitted centroids are
+    used to label the full matrix instead.
+    """
+    rng = np.random.default_rng(seed)
+    _, centroids = fit_kmeans(X[rng.integers(0, len(X), len(X))], k, seed, N_INIT)
+    return np.argmin(cdist(X, centroids, metric="euclidean"), axis=1)
+
+
 if __name__ == "__main__":
     args = sys.argv[1:] or [ROOT / "results/data/X_pca.npy", 
                             ROOT / "results/data/X_scaled.npy", 
