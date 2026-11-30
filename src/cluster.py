@@ -337,6 +337,11 @@ def main(pca_path, scaled_path, data_dir, out_dir):
         "cluster_counts": {f"cluster_{c}": int(n) for c, n in counts.items()},
     }
     (out_dir / "cluster_info.json").write_text(json.dumps(info, indent=2))
+
+    per_cluster = silhouette_per_cluster(X_pca, labels_pca, k, 5000)
+    per_cluster.to_csv(out_dir / "cluster_silhouette.csv", index=False)
+    print("\nper-cluster silhouette (subsample of 5000)")
+    print(per_cluster.round(4).to_string(index=False))
     
 if __name__ == "__main__":
     args = sys.argv[1:] or [ROOT / "results/data/X_pca.npy", 
