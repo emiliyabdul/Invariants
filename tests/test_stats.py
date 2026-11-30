@@ -91,3 +91,8 @@ def test_strata_table_matches_pandas_crosstab():
     for s in reference.index:
         assert ours.loc[s, "materials"] == pytest.approx(reference.loc[s].sum())
         assert ours.loc[s, "clusters_present"] == pytest.approx((reference.loc[s] >= 20).sum())
+
+
+def test_kruskal_h_raises_on_length_mismatch():
+    with pytest.raises(ValueError):
+        kruskal_h(np.array([1.0, 2.0, 3.0]), np.array([0, 1]))
