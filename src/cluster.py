@@ -18,7 +18,7 @@ from src.preprocess import SEED
 matplotlib.use("Agg")
 K_RANGE = range(2, 11)
 N_INIT = 20
-CHOSEN_K = 0
+CHOSEN_K = 5
 COLOR = "#2a6fb0"
 ROOT = Path(__file__).resolve().parents[1]
 ALT_COLOR = "#d95f02"
