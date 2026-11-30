@@ -108,6 +108,34 @@ def fit_kmeans(X, k, seed = SEED, n_init = N_INIT):
     return  km.labels_, km.cluster_centers_
 
 
+def silhouette_per_cluster(X, labels, k, sample_size):
+    """Mean silhouette and share of badly placed points, for each cluster separately.
+
+    compute_silhouette() above averages over every point, which hides that one cluster
+    can be solid while another is mush. Same subsample and same formula, kept per point.
+    """
+    rng = np.random.default_rng(SEED)
+    idx = rng.choice(len(X), size=sample_size, replace=False) if len(X) > sample_size else np.arange(len(X))
+    dist = cdist(X[idx], X[idx], metric="euclidean")
+    lab = labels[idx]
+
+    a = np.zeros(len(idx))
+    b = np.full(len(idx), np.inf)
+    for c in range(k):
+        mask = lab == c
+        other = ~mask
+        if mask.sum() > 1:
+            a[mask] = dist[np.ix_(mask, mask)].sum(axis=1) / (mask.sum() - 1)
+        if other.any():
+            b[other] = np.minimum(b[other], dist[np.ix_(other, mask)].mean(axis=1))
+    s = (b - a) / np.maximum(a, b)
+
+    return pd.DataFrame([{"cluster": c, "n_sampled": int((lab == c).sum()),
+                          "mean_silhouette": s[lab == c].mean(),
+                          "share_negative": float((s[lab == c] < 0).mean())}
+                         for c in range(k)])
+
+
 def evaluate_k_range(X_pca, X_scaled, k_range= K_RANGE, seed= SEED, n_init=N_INIT,):
     """Run k sweep computing inertia, silhouette, seed ARI/agreement, and K1-vs-K2 ARI/agreement."""    
     
