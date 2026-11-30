@@ -406,6 +406,17 @@ def bootstrap_labels(X, k, seed):
     return np.argmin(cdist(X, centroids, metric="euclidean"), axis=1)
 
 
+def summarise(scores_by_group, bands, worst, key):
+    """Mean, spread and 95% percentile interval for each group of scores."""
+    rows = []
+    for name, values in scores_by_group.items():
+        v = np.asarray(values)
+        rows.append({key: name, "n_repeats": len(v), "mean": v.mean(), "std": v.std(ddof=1),
+                     "lo_2.5": np.percentile(v, 2.5), "hi_97.5": np.percentile(v, 97.5),
+                     "verdict": band(v.mean(), bands, worst)})
+    return pd.DataFrame(rows)
+
+
 if __name__ == "__main__":
     args = sys.argv[1:] or [ROOT / "results/data/X_pca.npy", 
                             ROOT / "results/data/X_scaled.npy", 
