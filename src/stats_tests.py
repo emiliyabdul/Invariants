@@ -98,3 +98,24 @@ def stratified_permutation(y, labels, strata, n_perm, seed):
     return observed, (at_least_as_extreme + 1) / (n_perm + 1)
 
 
+def dunn_test(y, labels):
+    """Every pair of clusters compared on ranks, then Holm-corrected."""
+    ranks = rankdata(y)
+    n = len(y)
+    present = np.unique(labels)
+    rows = []
+    for i, a in enumerate(present):
+        for b in present[i + 1:]:
+            ra, rb = ranks[labels == a], ranks[labels == b]
+            se = np.sqrt(n * (n + 1) / 12 * (1 / len(ra) + 1 / len(rb)))
+            z = (ra.mean() - rb.mean()) / se
+            lo, hi = median_diff_ci(y[labels == a], y[labels == b], N_BOOT, SEED)
+            rows.append({"comparison": f"C{a} vs C{b}", "statistic": z,
+                         "p_raw": 2 * norm.sf(abs(z)),
+                         "median_diff": np.median(y[labels == a]) - np.median(y[labels == b]),
+                         "ci_low": lo, "ci_high": hi, "n": len(ra) + len(rb)})
+    out = pd.DataFrame(rows)
+    out["p_corrected"] = holm(out["p_raw"].to_numpy())
+    return out
+
+
