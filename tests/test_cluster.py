@@ -5,16 +5,25 @@ import pandas as pd
 import pytest
 from sklearn.cluster import KMeans
 from sklearn.datasets import make_blobs
-from sklearn.metrics import adjusted_rand_score, silhouette_score
+from scipy.spatial.distance import jaccard
+from sklearn.metrics import (adjusted_rand_score, pairwise_distances_argmin,
+                             silhouette_samples, silhouette_score)
 
 from src.cluster import (
+    ARI_BANDS,
+    N_INIT,
     build_crosstab,
+    bootstrap_labels,
     compute_agreement,
     compute_ari,
     compute_inertia,
     compute_silhouette,
     evaluate_k_range,
-    fit_kmeans, main,
+    fit_kmeans,
+    jaccard_per_cluster,
+    main,
+    silhouette_per_cluster,
+    summarise,
 )
 
 # metrics tests
@@ -157,3 +166,13 @@ def test_evaluate_k_range_and_main_outputs(tmp_path):
     assert (cluster_out / "k_selection.pdf").stat().st_size > 0
     assert (cluster_out / "pca_clusters.pdf").stat().st_size > 0
     assert (cluster_out / "k1_k2_crosstab.pdf").stat().st_size > 0
+
+# 3.5 stability tests
+def test_silhouette_per_cluster_matches_sklearn():
+    X, labels = make_blobs(n_samples=60, centers=3, cluster_std=1.2, random_state=0)
+    # sample_size above n skips the subsample, so the comparison is exact
+    ours = silhouette_per_cluster(X, labels, 3, 1000)
+    reference = silhouette_samples(X, labels)
+    for c in range(3):
+        assert ours.loc[c, "mean_silhouette"] == pytest.approx(reference[labels == c].mean())
+        assert ours.loc[c, "share_negative"] == pytest.approx((reference[labels == c] < 0).mean())
