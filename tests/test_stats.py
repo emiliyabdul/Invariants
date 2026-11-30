@@ -35,3 +35,17 @@ def test_epsilon_squared_matches_scipy_h():
     y, labels = _no_tie_sample(seed=3)
     reference = kruskal(*[y[labels == c] for c in np.unique(labels)]).statistic
     assert epsilon_squared(reference, len(y)) == pytest.approx(reference / (len(y) - 1))
+
+
+def test_stratified_permutation_statistic_matches_scipy():
+    y, labels = _no_tie_sample(seed=5, n=120, groups=3)
+    strata = np.repeat([0, 1], 60)
+    observed, p = stratified_permutation(y, labels, strata, n_perm=50, seed=0)
+
+    reference = sum(
+        kruskal(*[y[(strata == s) & (labels == c)] for c in np.unique(labels[strata == s])]).statistic
+        for s in np.unique(strata)
+    )
+    assert observed == pytest.approx(reference)
+    # p can never be smaller than its floor of 1 / (n_perm + 1)
+    assert p == pytest.approx(max(p, 1 / 51))
