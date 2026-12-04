@@ -5,16 +5,25 @@ import pandas as pd
 import pytest
 from sklearn.cluster import KMeans
 from sklearn.datasets import make_blobs
-from sklearn.metrics import adjusted_rand_score, silhouette_score
+from scipy.spatial.distance import jaccard
+from sklearn.metrics import (adjusted_rand_score, pairwise_distances_argmin,
+                             silhouette_samples, silhouette_score)
 
 from src.cluster import (
+    ARI_BANDS,
+    N_INIT,
     build_crosstab,
+    bootstrap_labels,
     compute_agreement,
     compute_ari,
     compute_inertia,
     compute_silhouette,
     evaluate_k_range,
-    fit_kmeans, main,
+    fit_kmeans,
+    jaccard_per_cluster,
+    main,
+    silhouette_per_cluster,
+    summarise,
 )
 
 # metrics tests
@@ -157,3 +166,49 @@ def test_evaluate_k_range_and_main_outputs(tmp_path):
     assert (cluster_out / "k_selection.pdf").stat().st_size > 0
     assert (cluster_out / "pca_clusters.pdf").stat().st_size > 0
     assert (cluster_out / "k1_k2_crosstab.pdf").stat().st_size > 0
+
+
+# 3.5 stability tests
+def test_silhouette_per_cluster_matches_sklearn():
+    X, labels = make_blobs(n_samples=60, centers=3, cluster_std=1.2, random_state=0)
+    # sample_size above n skips the subsample, so the comparison is exact
+    ours = silhouette_per_cluster(X, labels, 3, 1000)
+    reference = silhouette_samples(X, labels)
+    for c in range(3):
+        assert ours.loc[c, "mean_silhouette"] == pytest.approx(reference[labels == c].mean())
+        assert ours.loc[c, "share_negative"] == pytest.approx((reference[labels == c] < 0).mean())
+
+
+def test_jaccard_per_cluster_matches_scipy():
+    ref = np.array([0, 0, 0, 1, 1, 2, 2, 2, 2])
+    new = np.array([1, 1, 2, 0, 0, 2, 2, 2, 1])
+    ours = jaccard_per_cluster(ref, new)
+    for c in np.unique(ref):
+        # scipy returns the Jaccard DISTANCE between two boolean masks
+        best = max(1.0 - jaccard(ref == c, new == d) for d in np.unique(new))
+        assert ours[c] == pytest.approx(best)
+
+
+def test_bootstrap_labels_matches_pairwise_distances_argmin():
+    X, _ = make_blobs(n_samples=50, centers=3, cluster_std=0.6, random_state=1)
+    ours = bootstrap_labels(X, 3, seed=7)
+
+    rng = np.random.default_rng(7)
+    _, centroids = fit_kmeans(X[rng.integers(0, len(X), len(X))], 3, 7, N_INIT)
+    assert np.array_equal(ours, pairwise_distances_argmin(X, centroids))
+
+
+def test_summarise_matches_numpy():
+    values = np.linspace(0.4, 1.0, 25)
+    row = summarise({"v": values}, ARI_BANDS, "unstable", "variant").iloc[0]
+    assert row["mean"] == pytest.approx(values.mean())
+    assert row["std"] == pytest.approx(values.std(ddof=1))
+    assert row["lo_2.5"] == pytest.approx(np.percentile(values, 2.5))
+    assert row["hi_97.5"] == pytest.approx(np.percentile(values, 97.5))
+
+
+def test_stability_error_cases_raise():
+    with pytest.raises(ValueError):
+        jaccard_per_cluster(np.array([0, 1, 0]), np.array([0, 1]))
+    with pytest.raises(ValueError):
+        bootstrap_labels(np.ones((5, 2)), k=9, seed=0)

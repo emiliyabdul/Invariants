@@ -27,8 +27,8 @@ Tc is therefore kept out of every clustering input and only used in 3.6.
 | 3.2 eda | done | figures justifying scaling, PCA and the test choice |
 | 3.3 preprocess | done | `X_pca.npy` (K2), `X_scaled.npy` (K1), `y.npy` |
 | 3.4 cluster | done | labels, k chosen by elbow + silhouette |
-| 3.5 stability | to do | ARI across seeds, bootstrap, K1 vs K2 |
-| 3.6 stats_tests | to do | Kruskal-Wallis / permutation test, effect sizes, CIs |
+| 3.5 stability | done | `stability.csv`, per-cluster Jaccard, null baseline |
+| 3.6 stats_tests | done | `tests_table.csv`, stratified permutation test, effect-size bracket |
 | 3.7 figures_tables | to do | every figure and table in the paper |
 
 ---
@@ -331,6 +331,7 @@ Outputs are gitignored; they regenerate deterministically from the preprocessed 
 | `results/cluster/pca_clusters.pdf` | 2D scatter of PC1 vs PC2 coloured by cluster assignment with centroids at `CHOSEN_K` | paper figure (Results) |
 | `results/cluster/pca_clusters_grid.pdf` | Side-by-side 2D PCA scatter plots comparing partitions at $k \in \{2, 3, 5\}$ | paper figure (Methods/Results) |
 | `results/cluster/k1_k2_crosstab.pdf` | Annotated heatmap of the aligned K2 vs K1 contingency matrix at `CHOSEN_K` | paper figure / appendix |
+| `results/cluster/cluster_silhouette.csv` | Per cluster: mean silhouette and share of points with $s<0$ | Results table (3.4), stability reading (3.5) |
 
 **All label files preserve the exact row order of `clean.csv`**, so labels match `y.npy` by position without ever loading `critical_temp` during clustering.
 
@@ -388,4 +389,215 @@ Outputs are gitignored; they regenerate deterministically from the preprocessed 
 - PC1 (~40% variance): Compositional spread (range/std/entropy of ionization energy and atomic radius—single/similar elements vs. complex multi-element compounds).
 - PC2 (~10% variance): Fusion heat spread and mean atomic radius (distinguishing different elemental types within multi-element materials).
 - PC3 (entropy features): How evenly elements are mixed in the formula.
-- Practical takeaway : Instead of claiming "the data naturally has 5 clusters," state: "Because silhouette scores (0.29–0.38) and a gradual elbow indicate a continuous descriptor space rather than isolated blobs, we select $k$ by combining geometric metrics with partition stability (seed and K1–K2 ARI $\approx 1.0$) and physical interpretability along the leading principal components". 
+- Practical takeaway : Instead of claiming "the data naturally has 5 clusters," state: "Because silhouette scores (0.29–0.38) and a gradual elbow indicate a continuous descriptor space rather than isolated blobs, we select $k$ by combining geometric metrics with partition stability (seed and K1–K2 ARI $\approx 1.0$) and physical interpretability along the leading principal components".
+
+---
+
+## 3.5 stability — DONE
+
+**Feeds paper sections:** Methods (robustness check), Results (stability), Limitations.
+
+### What it is for
+K-means returns $k$ groups whether or not the data contains any. This stage re-runs the
+clustering under small changes and measures how far the grouping moves from the reference
+partition ($k = 5$, `labels.npy`). If the groups fall apart when the setup is nudged, they
+are not a safe basis for the Tc test in 3.6.
+
+### How to reproduce
+```bash
+python -m src.cluster   # 3.4 and 3.5 run in one pass -> results/cluster/
+```
+Implemented in the "3.5 Stability check" section of `src/cluster.py`, reusing
+`compute_ari`, `compute_agreement`, `build_crosstab` and `fit_kmeans` from 3.4.
+
+### Outputs (`results/cluster/`)
+| File | Content | Used by |
+|---|---|---|
+| `stability.csv` | One row per run: variant, repeat, ARI, Hungarian-matched accuracy (243 rows) | Results table |
+| `stability_summary.csv` | Per variant: mean, std, 2.5–97.5 percentile interval, verdict | Results table |
+| `cluster_stability.csv` | Per cluster: mean Jaccard, interval, verdict, size, **and the same figures for the null** (`null_mean`, `null_lo_2.5`, `beats_null`) | Results table |
+| `stability.pdf` | Left: ARI per variant. Right: per-cluster Jaccard | paper figure |
+
+### What was done
+| Variation | What changed | Repeats |
+|---|---|---|
+| `seed` | Different random starting centroids | 20 |
+| `K1_vs_K2` | 81 scaled features instead of the 12 PCA scores | 20 |
+| `bootstrap` | Rows resampled with replacement — the only variation that perturbs the **data** | 100 |
+| `pca_components` | PCA cut at 80% / 95% as well as 90% | 3 |
+| `null_bootstrap` | Same bootstrap on column-shuffled data, which has **no** joint structure | 100 |
+
+Interpretation bands were fixed in the code before the run (`ARI_BANDS`, `JACCARD_BANDS`).
+Because a bootstrap sample repeats some rows and drops ≈ 37%, the fitted centroids are used
+to relabel the full matrix, so ARI always compares two labelings of the same 15,170 objects.
+
+### Results
+| Variant | mean ARI | std | 2.5% | 97.5% |
+|---|---|---|---|---|
+| `seed` | 0.9787 | 0.0646 | 0.7896 | 1.0000 |
+| `K1_vs_K2` | 0.9869 | 0.0450 | 0.8909 | 0.9971 |
+| `bootstrap` | 0.9638 | 0.0661 | 0.7852 | 0.9961 |
+| `pca_components` | 0.9926 | 0.0110 | 0.9809 | 0.9999 |
+| **`null_bootstrap`** | **0.9617** | 0.0109 | 0.9369 | 0.9778 |
+
+| Cluster | n | mean Jaccard | **2.5%** | mean silhouette | share $s<0$ | **beats null?** |
+|---|---|---|---|---|---|---|
+| C0 | 1,852 | 0.878 | **0.251** | 0.062 | 24.7% | no |
+| C1 | 1,491 | 0.948 | 0.660 | 0.363 | 0.0% | no |
+| C2 | 3,442 | 0.959 | 0.797 | 0.165 | 5.8% | no |
+| C3 | 2,251 | 0.912 | **0.418** | 0.133 | 6.8% | no |
+| **C4** | **6,134** | **0.994** | **0.963** | **0.469** | **0.0%** | **yes** |
+
+Null reference (same bootstrap on shuffled data): mean Jaccard **0.970**, worst 2.5% **0.934**.
+By the mean, all five read "highly stable". Against the null, only C4 clears both bars.
+
+### The null baseline is the main result
+**Structureless shuffled data scored as high as the real data (ARI 0.9617 vs 0.9638).** A
+smooth featureless cloud has no competing structure, so k-means slices it the same way every
+time — stability is maximal precisely where there is nothing to find. Real data has genuine
+competing dense regions, so boundary materials switch sides when the sample changes.
+
+Consequences for the write-up:
+- **"The clusters are stable, therefore the families are real" is not a valid sentence.** High
+  ARI shows the procedure is reproducible, nothing more.
+- The pre-declared ARI bands label the null "excellent" too. They are reported as declared,
+  with the note that they do not separate anything on this data.
+- Only the **per-cluster Jaccard against the null** discriminates: **C4 is the one cluster that
+  beats noise** (`beats_null`). C0, C1 and C3 are *less* stable than noise; C2 is level with it.
+- The informative column is the **2.5% lower bound**, not the mean: C0 keeps as little as a
+  quarter of its members across resamples and C3 under half, while C4 never falls below 0.96.
+
+### What it says about earlier decisions
+| Decision | Verdict |
+|---|---|
+| Merge repeated materials (3.1) | **Necessary.** The bootstrap is only valid if each row is one independent material |
+| PCA cut at 90% (3.3) | **Good, and it does not matter** — 7 / 12 / 17 components give ARI 0.981–1.000 |
+| `n_init = 20` (3.4) | **Fine**, and confirmed to be the easy check we predicted (seed ARI 0.979) |
+| ARI as the headline stability score | **Insufficient alone** — same answer on real and fake data |
+| Predicting C0 would be weakest | **Confirmed** — recorded before the run from its silhouette (0.062, a quarter of its points negative); worst 2.5% Jaccard at 0.251 |
+| Predicting C1 would be solid | **Partly wrong** — good silhouette (0.363, no negative points) but weak 2.5% Jaccard (0.660). Silhouette and stability do not always agree |
+| Choice of $k = 5$ | **Unaffected.** Stability cannot separate $k$ values here; the k-selection argument stands as it is |
+
+### Limitations & caveats to mention
+- Stability measures reproducibility, not validity. The null baseline supports the existing
+  "exploratory partition, not natural categories" framing rather than contradicting it.
+- The pre-declared ARI bands rate the structureless null "excellent", so those thresholds do not
+  transfer to 12-dimensional data of this kind.
+- Near-identical doped compositions remain separate rows (3.1), so the bootstrap intervals are
+  mildly optimistic.
+- **No unit tests yet** for the 3.5 functions, unlike stages 3.1–3.4.
+
+### Notes for 3.6
+- **C4 (6,134 materials) is the only group that beats the noise baseline; C0 and C3 are the
+  least stable.** Weight the
+  interpretation accordingly — a Tc difference in C0 is weak evidence because its membership moves.
+- Stability does **not** address the `number_of_elements` confound. Element count is a fixed
+  property, so groups tracking it are stable for an uninteresting reason. 3.6 must still test
+  within element-count strata.
+- Worth a sensitivity check: repeat the Tc test using only C1, C2 and C4.
+
+### Figures/tables for the paper
+- `stability.pdf`: the two panels together make the argument — agreement is high everywhere
+  including the null (left), and only C4 separates from noise per cluster (right).
+- `stability_summary.csv` and `cluster_stability.csv` as Results tables.
+
+---
+
+## 3.6 stats_tests — DONE
+
+**Feeds paper sections:** Methods (tests), Results (effect sizes), Discussion, Limitations.
+
+### What it is for
+Test whether the five groups differ in critical temperature, and by how much. The difficulty
+is known in advance: `number_of_elements` predicts Tc on its own (Spearman **0.699**,
+`tests_table.csv`) and every top PC1 loading in `pca_info.json` is a spread statistic, which
+element count mechanically drives — so an unstratified test is significant before it is run. Every test
+below was fixed in `src/stats_tests.py` before any Tc-by-cluster number was computed.
+
+### How to reproduce
+```bash
+python -m src.stats_tests   # reads clean.csv, X_pca.npy, labels.npy, y.npy -> results/stats/
+```
+`y.npy` is loaded here and nowhere earlier. Self-written: `kruskal_h`, `holm`,
+`epsilon_squared`, `dunn_test`, `median_diff_ci`, `stratified_permutation`.
+
+### Outputs (`results/stats/`)
+| File | Content |
+|---|---|
+| `tests_table.csv` | Per test: statistic, raw and corrected p, effect size, CI, n, tier |
+| `strata_table.csv` | Per element-count stratum: materials and clusters present |
+| `cluster_tc_profile.csv` | Per cluster: n, median/mean Tc, quartiles, typical element count |
+| `tc_by_cluster.pdf` | Tc per cluster, ordered by median |
+| `tc_by_cluster_stratified.pdf` | **Key figure:** the same comparison inside each element-count stratum |
+
+### What was done
+Strata are element counts clipped to 2–7 (thin tails folded in). All are large enough to
+permute within: **2,272 / 2,873 / 2,605 / 4,347 / 2,273 / 800**, carrying 3–5 clusters each
+(`strata_table.csv`).
+Fixed in advance: α = 0.05, Holm correction, 10,000 permutations, 2,000 bootstrap draws,
+ε² bands 0.01 / 0.06 / 0.14.
+
+### Results
+| Tier | Test | Effect size | p |
+|---|---|---|---|
+| primary | Stratified permutation (within element count) | **ε² = 0.0334** small | **1/10,001** |
+| primary | Mann-Whitney, C4 vs rest | 0.705 rank-biserial; median gap 48–52 K | < 1e-300 |
+| secondary | Kruskal-Wallis, unstratified | **ε² = 0.632** large | < 1e-300 |
+| sensitivity | Stratified, stable clusters only (C1, C2, C4) | ε² = 0.0110 | 1/10,001 |
+| sensitivity | Stratified, core points only (14,420 of 15,170) | ε² = 0.0296 | 1/10,001 |
+| context | Spearman, `number_of_elements` vs Tc | ρ = 0.699 | < 1e-300 |
+
+No permutation out of 10,000 reached the observed statistic, so the permutation p is reported
+as **p = 1/10,001 ≈ 1.0 × 10⁻⁴**, its floor — not as zero.
+
+| Cluster | n | median Tc | typical elements | 3.5 verdict |
+|---|---|---|---|---|
+| C2 | 3,442 | 3.5 K | 2 | region |
+| C3 | 2,251 | 7.7 K | 4 | fails the null baseline |
+| C0 | 1,852 | 7.9 K | 4 | fails the null baseline |
+| **C4** | **6,134** | **56.5 K** | 5 | **only cluster beating the null** |
+| C1 | 1,491 | 73.0 K | 6 | region |
+
+Tc order and element-count order are the same order. Dunn's test: **nine of ten pairs differ;
+the exception is C0 vs C3** (median gap 0.2 K, CI −0.9 to +1.1, p = 0.23).
+
+### The headline is a bracket, not a number
+**ε² = 0.632 with no control, ε² = 0.033 with full control.** Report both as bounds rather
+than quoting either alone:
+- **0.632 is an upper bound.** It credits the clustering with everything, including all the
+  variance that is really element count.
+- **0.033 is a lower bound.** Stratifying removes *all* variance shared with element count,
+  including variance the clusters may legitimately share with it, so it under-credits them.
+
+The true contribution lies between. What is safe to state is the direction and scale: most of
+the apparent effect is element count, a real remainder survives full control, and that
+remainder is small.
+
+### Limitations & caveats to mention
+- **"No families exist" is too strong.** The features are summary statistics of elemental
+  properties, with no crystal structure, no lattice, no doping position. The defensible claim is
+  that **in this representation there are no separated groups**. Chemically real families may
+  exist and be invisible here.
+- **C0 vs C3 is convergent evidence, not proof.** Weakest cluster shape (3.4,
+  `cluster_silhouette.csv`: 0.062 and 0.133), collapse under resampling (3.5,
+  `cluster_stability.csv`) and equal Tc (3.6) all agree, but two genuinely distinct families can
+  share a critical temperature. State it as three independent indications pointing the same way,
+  not as a demonstration.
+- **Effective sample size is below 15,170.** Repeated measurements were merged in 3.1, but
+  near-duplicates — one element swapped along a doping series — remain separate rows. The
+  permutation test builds its null correctly regardless; the independence assumption is still soft.
+- Stratifying uses element count as a proxy for compositional complexity; it does not control
+  for anything else the clusters encode.
+
+### Notes for 3.7 and the write-up
+- Lead with the **null-benchmark result from 3.5**, then this bracket. The methodological finding
+  is stronger than the effect itself.
+- C4 is the headline cluster: the only one beating the noise baseline *and* clearly the hottest.
+- Do not write "the groups differ in Tc (p < 0.001), so we found families". Write the bracket,
+  the small remainder, and the representation caveat.
+
+### Figures/tables for the paper
+- `tc_by_cluster_stratified.pdf` — the argument in one picture: inside every element-count
+  stratum, C1 and C4 still sit above C0, C2 and C3.
+- `tests_table.csv` and `cluster_tc_profile.csv` as Results tables.
+- Plain-language companion: `step_3.6_results.pdf` (not a paper asset).

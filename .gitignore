@@ -9,6 +9,7 @@ results/logs/
 results/eda/
 results/preprocess/
 results/cluster
+results/stats
 
 # IDEs / editors
 .idea/
