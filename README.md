@@ -24,6 +24,8 @@ src/               load_clean, eda, preprocess, cluster, stats_tests, figures
 tests/             pytest tests
 results/           generated only; never edited by hand
 ```
+## Data link
+https://www.kaggle.com/datasets/munumbutt/superconductor-dataset
 
 ## Contribution table
 
