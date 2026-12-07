@@ -1,0 +1,9 @@
+services:
+  - type: web
+    name: invariants-demo
+    runtime: docker
+    plan: free
+    healthCheckPath: /summary
+    envVars:
+      - key: PORT
+        value: "8000"
