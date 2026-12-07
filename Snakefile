@@ -9,9 +9,10 @@ rule all:
         f"{FRONT}/materials.json", f"{FRONT}/summary.json", f"{FRONT}/examples.json",
         "results/eda/eda_summary.csv", "results/stats/tests_table.csv"
 
+# train.csv is the same file as the Kaggle copy (identical sha256), from the UCI release: no credentials needed
 rule download_train:
     output: "data/raw/train.csv"
-    shell: "python -m src.download_data {output}"
+    shell: "python -c \"from demo.formulas import download_uci; download_uci('train.csv', '{output}')\""
 
 rule load_clean:
     input: "data/raw/train.csv"

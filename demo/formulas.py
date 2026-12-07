@@ -22,14 +22,18 @@ ELEMENTS = "number_of_elements"
 NON_ELEMENT_COLS = (TARGET, "material")
 
 
-def download_formulas(dest):
-    """Fetch the UCI zip and write only unique_m.csv (a named member: no path extraction)."""
+def download_uci(member, dest):
+    """Fetch the UCI zip and write only `member` (a named member: no path extraction)."""
     dest = Path(dest)
     with urllib.request.urlopen(UCI_ZIP, timeout=120) as r:
         data = r.read()
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(z.read(MEMBER))
+        dest.write_bytes(z.read(member))
+
+
+def download_formulas(dest):
+    download_uci(MEMBER, dest)
 
 
 def element_columns(formulas):
