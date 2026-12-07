@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<title>Invariants · Can a model guess Tc?</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600&display=swap">
+<style>
+html,body{margin:0;background:#6464EC;}
+body{font-family:Poppins,system-ui,sans-serif;color:#fff;-webkit-font-smoothing:antialiased;}
+a{color:#B9B9FF;}a:hover{color:#fff;}
+input::placeholder{color:#8E8E94;}
+*{box-sizing:border-box;}
+</style>
+</helmet>
+<div style="min-height:100vh;background:#6464EC;padding:28px 20px 64px;">
+<div style="max-width:1320px;margin:0 auto;display:flex;flex-direction:column;gap:24px;">
+
+  <header style="display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:20px;">
+    <div style="display:flex;flex-direction:column;gap:4px;">
+      <div style="font-size:30px;font-weight:600;letter-spacing:-0.5px;">Invariants</div>
+      <div style="font-size:15px;max-width:520px;text-wrap:pretty;">15,170 superconductors. Pick one, see what a model predicts for its critical temperature (Tc), then compare with the lab value.</div>
+    </div>
+    <nav style="display:flex;flex-wrap:wrap;gap:4px;background:#1C1C1E;border-radius:999px;padding:6px;">
+      <sc-for list="{{ tabs }}" as="t" hint-placeholder-count="5">
+        <button onClick="{{ t.go }}" style="border:0;cursor:pointer;font:500 14px Poppins,sans-serif;padding:10px 18px;border-radius:999px;background:{{ t.bg }};color:{{ t.fg }};transition:background .25s,color .25s;">{{ t.label }}</button>
+      </sc-for>
+    </nav>
+  </header>
+
+  <div style="opacity:{{ tabOp }};transform:{{ tabTf }};transition:opacity .35s ease,transform .45s cubic-bezier(.2,.8,.2,1);">
+
+  <sc-if value="{{ isDemo }}" hint-placeholder-val="{{ true }}">
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,440px),1fr));gap:20px;align-items:start;">
+
+    <section style="background:#1C1C1E;border-radius:32px;padding:24px;display:flex;flex-direction:column;gap:18px;min-width:0;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+        <div style="font-size:20px;font-weight:600;">Pick a material</div>
+        <button onClick="{{ pickRandom }}" style="border:1px solid #3A3A3E;background:transparent;color:#fff;cursor:pointer;font:500 13px Poppins,sans-serif;padding:8px 14px;border-radius:999px;" style-hover="background:#2A2A2D;">Random</button>
+      </div>
+      <label style="display:flex;align-items:center;gap:10px;background:#2A2A2D;border-radius:999px;padding:12px 18px;">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#8E8E94" stroke-width="1.6"><circle cx="7" cy="7" r="5"></circle><path d="M11 11l3.5 3.5"></path></svg>
+        <input value="{{ q }}" onChange="{{ onQ }}" placeholder="Search a name, formula or element: YBCO, copper oxide, MgB2" style="flex:1;min-width:0;background:transparent;border:0;outline:none;color:#fff;font:400 14px Poppins,sans-serif;">
+      </label>
+
+      <sc-if value="{{ hasQuery }}" hint-placeholder-val="{{ false }}">
+        <div style="font-size:13px;color:#9A9AA0;">{{ searchCount }}</div>
+        <div style="display:flex;flex-direction:column;gap:8px;max-height:560px;overflow:auto;">
+          <sc-for list="{{ results }}" as="m" hint-placeholder-count="6">
+            <button onClick="{{ m.pick }}" style="display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;border:0;cursor:pointer;background:#2A2A2D;color:#fff;border-radius:20px;padding:12px 14px;font-family:Poppins,sans-serif;transition:background .2s;" style-hover="background:#333337;">
+              <div style="width:40px;height:40px;border-radius:50%;background:#fff;color:#1C1C1E;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;">{{ m.cl }}</div>
+              <div style="min-width:0;display:flex;flex-direction:column;gap:2px;">
+                <div style="font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ m.title }}</div>
+                <div style="font-size:12px;color:#9A9AA0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ m.formula }}</div>
+              </div>
+              <div style="font-size:12px;font-weight:500;background:#6464EC;border-radius:999px;padding:5px 11px;white-space:nowrap;">{{ m.nEl }} elements</div>
+            </button>
+          </sc-for>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ noQuery }}" hint-placeholder-val="{{ true }}">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <sc-for list="{{ modes }}" as="md" hint-placeholder-count="3">
+            <button onClick="{{ md.go }}" style="border:1px solid {{ md.bd }};cursor:pointer;font:500 13px Poppins,sans-serif;padding:8px 16px;border-radius:999px;background:{{ md.bg }};color:{{ md.fg }};transition:all .25s;">{{ md.label }}</button>
+          </sc-for>
+        </div>
+
+        <sc-if value="{{ modeExamples }}" hint-placeholder-val="{{ true }}">
+          <div style="font-size:13px;color:#9A9AA0;">Well-known superconductors. Their measured Tc stays hidden until you reveal it.</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <sc-for list="{{ examples }}" as="m" hint-placeholder-count="8">
+              <button onClick="{{ m.pick }}" style="display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;border:1px solid {{ m.bd }};cursor:pointer;background:#2A2A2D;color:#fff;border-radius:20px;padding:12px 14px;font-family:Poppins,sans-serif;transition:background .2s,border-color .2s;" style-hover="background:#333337;">
+                <div style="width:40px;height:40px;border-radius:50%;background:#fff;color:#1C1C1E;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;">{{ m.cl }}</div>
+                <div style="min-width:0;display:flex;flex-direction:column;gap:2px;">
+                  <div style="font-size:14px;font-weight:500;">{{ m.title }}</div>
+                  <div style="font-size:12px;color:#9A9AA0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ m.sub }}</div>
+                </div>
+                <div style="font-size:12px;font-weight:500;background:#6464EC;border-radius:999px;padding:5px 11px;white-space:nowrap;">{{ m.formula }}</div>
+              </button>
+            </sc-for>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ modeMap }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <div style="font-size:13px;color:#9A9AA0;max-width:340px;">Every dot is one material. Nearby dots have similar features. Hover for a name, click to pick.</div>
+            <div style="display:flex;gap:4px;background:#2A2A2D;border-radius:999px;padding:4px;">
+              <sc-for list="{{ colorModes }}" as="cm" hint-placeholder-count="2">
+                <button onClick="{{ cm.go }}" style="border:0;cursor:pointer;font:500 12px Poppins,sans-serif;padding:6px 12px;border-radius:999px;background:{{ cm.bg }};color:{{ cm.fg }};">{{ cm.label }}</button>
+              </sc-for>
+            </div>
+          </div>
+          <div style="position:relative;background:#141416;border-radius:20px;overflow:hidden;">
+            <canvas ref="{{ mapA }}" onMouseMove="{{ moveA }}" onMouseLeave="{{ leaveMap }}" onClick="{{ clickMap }}" style="display:block;width:100%;aspect-ratio:4/3;cursor:crosshair;"></canvas>
+            <sc-if value="{{ tipA.show }}" hint-placeholder-val="{{ false }}">
+              <div style="position:absolute;left:{{ tipA.x }}px;top:{{ tipA.y }}px;transform:translate(-50%,calc(-100% - 12px));pointer-events:none;background:#fff;color:#1C1C1E;border-radius:14px;padding:8px 12px;font-size:12px;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.35);">
+                <div style="font-weight:600;">{{ tipA.title }}</div>
+                <div style="color:#55555B;">{{ tipA.formula }}</div>
+              </div>
+            </sc-if>
+            <div style="position:absolute;left:14px;bottom:10px;font-size:11px;color:#8E8E94;">PC1 →</div>
+            <div style="position:absolute;left:10px;top:12px;font-size:11px;color:#8E8E94;">↑ PC2</div>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px 14px;">
+            <sc-for list="{{ legend }}" as="lg" hint-placeholder-count="5">
+              <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#C8C8CC;"><span style="width:10px;height:10px;border-radius:50%;background:{{ lg.color }};"></span>{{ lg.label }}</div>
+            </sc-for>
+          </div>
+        </sc-if>
+
+        <sc-if value="{{ modeTable }}" hint-placeholder-val="{{ false }}">
+          <div style="font-size:13px;color:#9A9AA0;">Select elements. You'll see materials that contain all of them. Faded elements never appear in the data.</div>
+          <div style="display:grid;grid-template-columns:repeat(18,minmax(0,1fr));gap:3px;">
+            <sc-for list="{{ ptable }}" as="e" hint-placeholder-count="40">
+              <button onClick="{{ e.toggle }}" title="{{ e.tip }}" style="grid-column:{{ e.col }};grid-row:{{ e.row }};aspect-ratio:1;min-width:0;border:0;padding:0;border-radius:6px;cursor:{{ e.cur }};background:{{ e.bg }};color:{{ e.fg }};font:500 11px Poppins,sans-serif;transition:background .2s,color .2s;">{{ e.sym }}</button>
+            </sc-for>
+          </div>
+          <sc-if value="{{ hasEls }}" hint-placeholder-val="{{ false }}">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+              <div style="font-size:13px;color:#C8C8CC;">{{ elCount }}</div>
+              <button onClick="{{ clearEls }}" style="border:0;background:transparent;color:#B9B9FF;cursor:pointer;font:500 13px Poppins,sans-serif;">Clear</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:8px;max-height:420px;overflow:auto;">
+              <sc-for list="{{ elResults }}" as="m" hint-placeholder-count="4">
+                <button onClick="{{ m.pick }}" style="display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:12px;text-align:left;border:0;cursor:pointer;background:#2A2A2D;color:#fff;border-radius:20px;padding:12px 14px;font-family:Poppins,sans-serif;" style-hover="background:#333337;">
+                  <div style="width:40px;height:40px;border-radius:50%;background:#fff;color:#1C1C1E;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;">{{ m.cl }}</div>
+                  <div style="min-width:0;display:flex;flex-direction:column;gap:2px;">
+                    <div style="font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ m.title }}</div>
+                    <div style="font-size:12px;color:#9A9AA0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ m.formula }}</div>
+                  </div>
+                  <div style="font-size:12px;font-weight:500;background:#6464EC;border-radius:999px;padding:5px 11px;white-space:nowrap;">{{ m.nEl }} elements</div>
+                </button>
+              </sc-for>
+            </div>
+          </sc-if>
+        </sc-if>
+      </sc-if>
+    </section>
+
+    <section style="background:#1C1C1E;border-radius:32px;padding:24px;display:flex;flex-direction:column;gap:18px;min-width:0;">
+      <sc-if value="{{ noSel }}" hint-placeholder-val="{{ true }}">
+        <div style="background:#6464EC;border-radius:24px;padding:48px 28px 28px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:18px;min-height:520px;justify-content:space-between;">
+          <div style="font-size:14px;font-weight:500;">Invariants</div>
+          <div style="display:flex;flex-direction:column;gap:14px;align-items:center;">
+            <div style="font-size:clamp(34px,5vw,52px);font-weight:500;line-height:1.05;letter-spacing:-1px;">Can a model<br>guess Tc?</div>
+            <div style="font-size:15px;max-width:340px;text-wrap:pretty;">Tc is the temperature below which a material conducts electricity with zero resistance. Every prediction here was made by a model that never saw the material.</div>
+          </div>
+          <button onClick="{{ pickYbco }}" style="width:100%;border:0;cursor:pointer;background:#fff;color:#1C1C1E;font:500 15px Poppins,sans-serif;padding:16px;border-radius:999px;" style-hover="background:#ECECF2;">Start with YBCO</button>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ hasSel }}" hint-placeholder-val="{{ false }}">
+        <div style="display:flex;flex-direction:column;gap:18px;opacity:{{ heroOp }};transform:{{ heroTf }};transition:opacity .4s ease,transform .5s cubic-bezier(.2,.8,.2,1);">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+            <div style="font-size:13px;color:#9A9AA0;">{{ cur.idLabel }}</div>
+            <div style="display:flex;gap:6px;">
+              <span style="font-size:12px;font-weight:500;background:#2A2A2D;border-radius:999px;padding:6px 12px;display:flex;align-items:center;gap:6px;"><span style="width:8px;height:8px;border-radius:50%;background:{{ cur.clColor }};"></span>Cluster {{ cur.cl }}</span>
+              <span style="font-size:12px;font-weight:500;background:#6464EC;border-radius:999px;padding:6px 12px;">{{ cur.nEl }} elements</span>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:4px;">
+            <div style="font-size:clamp(26px,3.2vw,36px);font-weight:600;line-height:1.1;letter-spacing:-0.5px;text-wrap:pretty;">{{ cur.title }}</div>
+            <div style="font-size:15px;color:#C8C8CC;">{{ cur.formula }}<sc-if value="{{ cur.hasSub }}" hint-placeholder-val="{{ false }}"> · {{ cur.sub }}</sc-if></div>
+          </div>
+
+          <div style="height:4px;background:#2A2A2D;border-radius:4px;overflow:hidden;opacity:{{ progOp }};transition:opacity .4s;">
+            <div style="height:100%;width:{{ progW }};background:#8C8CFF;border-radius:4px;transition:width .75s cubic-bezier(.4,0,.2,1);"></div>
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <div style="display:flex;align-items:center;gap:8px;font-size:12px;color:#9A9AA0;"><span style="width:6px;height:6px;border-radius:50%;background:#5BD17A;"></span>{{ statusLine }}</div>
+            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;">
+              <sc-for list="{{ tiles }}" as="tl" hint-placeholder-count="3">
+                <div style="background:{{ tl.bg }};color:{{ tl.fg }};border-radius:24px;padding:18px 16px;display:flex;flex-direction:column;gap:14px;min-height:170px;justify-content:space-between;transition:background .5s,color .5s;">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+                    <span style="font-size:13px;font-weight:500;">{{ tl.label }}</span>
+                    <span style="width:10px;height:10px;border-radius:50%;background:{{ tl.dot }};flex:none;"></span>
+                  </div>
+                  <div style="display:flex;flex-direction:column;gap:2px;">
+                    <div style="font-size:clamp(26px,3vw,36px);font-weight:600;letter-spacing:-1px;line-height:1;font-variant-numeric:tabular-nums;white-space:nowrap;">{{ tl.value }}</div>
+                    <div style="font-size:12px;opacity:.75;">kelvin</div>
+                  </div>
+                  <div style="font-size:11px;font-weight:500;align-self:flex-start;background:{{ tl.chipBg }};border-radius:999px;padding:5px 10px;white-space:nowrap;">{{ tl.chip }}</div>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+
+          <div style="background:#2A2A2D;border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;">
+              <div style="font-size:15px;font-weight:600;">On the Tc scale</div>
+              <div style="font-size:12px;color:#9A9AA0;">kelvin, 0 = absolute zero</div>
+            </div>
+            <div style="position:relative;margin:0 14px;">
+              <div style="position:relative;height:88px;">
+                <sc-for list="{{ lanes }}" as="ln" hint-placeholder-count="3">
+                  <div style="position:absolute;left:{{ ln.w }};top:{{ ln.top }};height:{{ ln.h }};display:flex;flex-direction:column;align-items:center;transform:translateX(-50%);opacity:{{ ln.op }};transition:left {{ ln.dur }} cubic-bezier(.2,.8,.2,1),opacity .5s;">
+                    <div style="font-size:12px;font-weight:600;background:{{ ln.color }};color:#1C1C1E;border-radius:999px;padding:4px 10px;white-space:nowrap;font-variant-numeric:tabular-nums;">{{ ln.tag }}</div>
+                    <div style="flex:1;width:2px;background:{{ ln.color }};"></div>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="position:relative;height:14px;border-radius:999px;background:linear-gradient(90deg,#5CC8E8 0%,#8C8CFF 30%,#F5B847 65%,#F27F7F 100%);">
+                <sc-for list="{{ lanes }}" as="ln" hint-placeholder-count="3">
+                  <div style="position:absolute;top:50%;left:{{ ln.w }};width:18px;height:18px;margin:-9px 0 0 -9px;border-radius:50%;background:#fff;border:4px solid {{ ln.color }};opacity:{{ ln.op }};transition:left {{ ln.dur }} cubic-bezier(.2,.8,.2,1),opacity .5s;"></div>
+                </sc-for>
+              </div>
+              <div style="display:flex;justify-content:space-between;margin:8px -6px 0;font-size:11px;color:#8E8E94;font-variant-numeric:tabular-nums;">
+                <sc-for list="{{ ticks }}" as="tk" hint-placeholder-count="7"><span>{{ tk }}</span></sc-for>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:#8E8E94;"><span>colder</span><span>warmer</span></div>
+          </div>
+
+          <sc-if value="{{ canReveal }}" hint-placeholder-val="{{ false }}">
+            <button onClick="{{ reveal }}" style="border:0;cursor:pointer;background:#fff;color:#1C1C1E;font:500 15px Poppins,sans-serif;padding:16px;border-radius:999px;" style-hover="background:#ECECF2;">Reveal measured Tc</button>
+          </sc-if>
+          <sc-if value="{{ waiting }}" hint-placeholder-val="{{ false }}">
+            <div style="text-align:center;padding:16px;border-radius:999px;background:#2A2A2D;color:#9A9AA0;font-size:15px;">{{ waitLabel }}</div>
+          </sc-if>
+          <sc-if value="{{ revealed }}" hint-placeholder-val="{{ false }}">
+            <div style="background:#2A2A2D;border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:16px;">
+              <div style="display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+                <div style="font-size:15px;font-weight:600;">How far off</div>
+                <div style="font-size:12px;color:#9A9AA0;">{{ verdict }}</div>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:12px;">
+                <sc-for list="{{ misses }}" as="ms" hint-placeholder-count="2">
+                  <div style="display:grid;grid-template-columns:92px minmax(0,1fr) 72px;align-items:center;gap:12px;">
+                    <div style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:500;"><span style="width:8px;height:8px;border-radius:50%;background:{{ ms.color }};"></span>{{ ms.label }}</div>
+                    <div style="height:8px;background:#1C1C1E;border-radius:999px;overflow:hidden;"><div style="height:100%;width:{{ ms.w }};background:{{ ms.color }};border-radius:999px;transition:width .9s cubic-bezier(.2,.8,.2,1);"></div></div>
+                    <div style="font-size:14px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums;">{{ ms.v }}</div>
+                  </div>
+                </sc-for>
+              </div>
+              <div style="font-size:13px;color:#C8C8CC;text-wrap:pretty;padding-top:14px;border-top:1px solid #3A3A3E;">{{ verdictSub }}</div>
+            </div>
+            <button onClick="{{ pickRandom }}" style="border:1px solid #3A3A3E;cursor:pointer;background:transparent;color:#fff;font:500 15px Poppins,sans-serif;padding:15px;border-radius:999px;" style-hover="background:#2A2A2D;">Try a random material</button>
+          </sc-if>
+        </div>
+      </sc-if>
+    </section>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ isRegression }}" hint-placeholder-val="{{ false }}">
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px;align-items:start;">
+    <section style="background:#1C1C1E;border-radius:32px;padding:28px;display:flex;flex-direction:column;gap:22px;">
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <div style="font-size:13px;color:#9A9AA0;">The headline number</div>
+        <div style="font-size:64px;font-weight:600;line-height:1;letter-spacing:-2px;color:#8C8CFF;">0.905</div>
+        <div style="font-size:14px;color:#C8C8CC;text-wrap:pretty;">R² is the share of the differences in Tc that the model accounts for. 1 is perfect; 0 is no better than always guessing the average.</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="display:flex;justify-content:space-between;font-size:14px;"><span style="font-weight:500;">Familiar</span><span style="font-variant-numeric:tabular-nums;">R² 0.905 · miss 6.6 K</span></div>
+          <div style="height:10px;background:#2A2A2D;border-radius:999px;overflow:hidden;"><div style="height:100%;width:90.5%;background:#8C8CFF;border-radius:999px;transform-origin:left;transform:{{ growX }};transition:transform 1s cubic-bezier(.2,.8,.2,1);"></div></div>
+          <div style="font-size:12px;color:#9A9AA0;">Relatives of the material were in training (random 80/20 split).</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="display:flex;justify-content:space-between;font-size:14px;"><span style="font-weight:500;">New family</span><span style="font-variant-numeric:tabular-nums;">R² 0.599 · miss 14.9 K</span></div>
+          <div style="height:10px;background:#2A2A2D;border-radius:999px;overflow:hidden;"><div style="height:100%;width:59.9%;background:#F5B847;border-radius:999px;transform-origin:left;transform:{{ growX }};transition:transform 1s .1s cubic-bezier(.2,.8,.2,1);"></div></div>
+          <div style="font-size:12px;color:#9A9AA0;">The material's whole cluster was held out, so the model meets a family it has never seen.</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="display:flex;justify-content:space-between;font-size:14px;"><span style="font-weight:500;">Element count only</span><span style="font-variant-numeric:tabular-nums;">R² 0.409 · miss 19.6 K</span></div>
+          <div style="height:10px;background:#2A2A2D;border-radius:999px;overflow:hidden;"><div style="height:100%;width:40.9%;background:#6A6A72;border-radius:999px;transform-origin:left;transform:{{ growX }};transition:transform 1s .2s cubic-bezier(.2,.8,.2,1);"></div></div>
+          <div style="font-size:12px;color:#9A9AA0;">A baseline that only knows how many elements a material has.</div>
+        </div>
+      </div>
+      <div style="background:#6464EC;border-radius:20px;padding:16px 18px;font-size:14px;text-wrap:pretty;">The same model scores 0.905 or 0.599 depending on how it is tested. A headline number alone can mislead.</div>
+    </section>
+
+    <div style="display:flex;flex-direction:column;gap:20px;">
+      <section style="background:#1C1C1E;border-radius:32px;padding:28px;display:flex;flex-direction:column;gap:18px;">
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="font-size:13px;color:#9A9AA0;">Leakage check, raw data (21,263 rows)</div>
+          <div style="font-size:22px;font-weight:600;">Duplicates barely moved the score</div>
+          <div style="font-size:14px;color:#C8C8CC;text-wrap:pretty;">37% of test rows had a twin with identical features in training. Keeping twins on the same side of the split changed R² by 0.002.</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px;">
+          <div style="display:grid;grid-template-columns:110px minmax(0,1fr) 48px;align-items:center;gap:12px;font-size:13px;"><span>Random split</span><div style="height:10px;background:#2A2A2D;border-radius:999px;overflow:hidden;"><div style="height:100%;width:90.9%;background:#8C8CFF;transform-origin:left;transform:{{ growX }};transition:transform 1s cubic-bezier(.2,.8,.2,1);"></div></div><span style="text-align:right;font-variant-numeric:tabular-nums;">0.909</span></div>
+          <div style="display:grid;grid-template-columns:110px minmax(0,1fr) 48px;align-items:center;gap:12px;font-size:13px;"><span>Grouped split</span><div style="height:10px;background:#2A2A2D;border-radius:999px;overflow:hidden;"><div style="height:100%;width:90.7%;background:#5BD17A;transform-origin:left;transform:{{ growX }};transition:transform 1s .1s cubic-bezier(.2,.8,.2,1);"></div></div><span style="text-align:right;font-variant-numeric:tabular-nums;">0.907</span></div>
+        </div>
+      </section>
+      <section style="background:#1C1C1E;border-radius:32px;padding:28px;display:flex;flex-direction:column;gap:18px;">
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="font-size:13px;color:#9A9AA0;">R² by number of elements</div>
+          <div style="font-size:14px;color:#C8C8CC;text-wrap:pretty;">Two-element materials score lowest because their Tc barely varies (spread 5.1 K), so small misses count for a lot.</div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;align-items:end;height:200px;">
+          <sc-for list="{{ strata }}" as="st" hint-placeholder-count="6">
+            <div style="display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:6px;height:100%;">
+              <div style="font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;">{{ st.r2 }}</div>
+              <div style="width:100%;height:{{ st.h }};background:{{ st.color }};border-radius:12px 12px 4px 4px;transform-origin:bottom;transform:{{ growY }};transition:transform .9s cubic-bezier(.2,.8,.2,1);"></div>
+            </div>
+          </sc-for>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;text-align:center;">
+          <sc-for list="{{ strata }}" as="st" hint-placeholder-count="6">
+            <div style="display:flex;flex-direction:column;gap:2px;"><span style="font-size:13px;font-weight:500;">{{ st.k }}</span><span style="font-size:11px;color:#8E8E94;">{{ st.n }}</span></div>
+          </sc-for>
+        </div>
+      </section>
+    </div>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ isClusters }}" hint-placeholder-val="{{ false }}">
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px;align-items:start;">
+    <section style="background:#1C1C1E;border-radius:32px;padding:24px;display:flex;flex-direction:column;gap:16px;min-width:0;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div style="font-size:20px;font-weight:600;">Map of all 15,170 materials</div>
+        <div style="display:flex;gap:4px;background:#2A2A2D;border-radius:999px;padding:4px;">
+          <sc-for list="{{ colorModes }}" as="cm" hint-placeholder-count="2">
+            <button onClick="{{ cm.go }}" style="border:0;cursor:pointer;font:500 12px Poppins,sans-serif;padding:6px 12px;border-radius:999px;background:{{ cm.bg }};color:{{ cm.fg }};">{{ cm.label }}</button>
+          </sc-for>
+        </div>
+      </div>
+      <div style="position:relative;background:#141416;border-radius:20px;overflow:hidden;">
+        <canvas ref="{{ mapB }}" onMouseMove="{{ moveB }}" onMouseLeave="{{ leaveMap }}" onClick="{{ clickMap }}" style="display:block;width:100%;aspect-ratio:4/3;cursor:crosshair;"></canvas>
+        <sc-if value="{{ tipB.show }}" hint-placeholder-val="{{ false }}">
+          <div style="position:absolute;left:{{ tipB.x }}px;top:{{ tipB.y }}px;transform:translate(-50%,calc(-100% - 12px));pointer-events:none;background:#fff;color:#1C1C1E;border-radius:14px;padding:8px 12px;font-size:12px;white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.35);">
+            <div style="font-weight:600;">{{ tipB.title }}</div>
+            <div style="color:#55555B;">{{ tipB.formula }}</div>
+          </div>
+        </sc-if>
+        <div style="position:absolute;left:14px;bottom:10px;font-size:11px;color:#8E8E94;">PC1 →</div>
+        <div style="position:absolute;left:10px;top:12px;font-size:11px;color:#8E8E94;">↑ PC2</div>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px 14px;">
+        <sc-for list="{{ legend }}" as="lg" hint-placeholder-count="5">
+          <div style="display:flex;align-items:center;gap:6px;font-size:12px;color:#C8C8CC;"><span style="width:10px;height:10px;border-radius:50%;background:{{ lg.color }};"></span>{{ lg.label }}</div>
+        </sc-for>
+      </div>
+      <div style="font-size:13px;color:#9A9AA0;text-wrap:pretty;">The two axes (PC1, PC2) are the two strongest directions of variation in 81 features and hold 49.8% of it. Click a dot to open it in the demo.</div>
+    </section>
+    <section style="background:#1C1C1E;border-radius:32px;padding:28px;display:flex;flex-direction:column;gap:18px;">
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <div style="font-size:13px;color:#9A9AA0;">How the families were found</div>
+        <div style="font-size:22px;font-weight:600;">Five clusters</div>
+        <div style="font-size:14px;color:#C8C8CC;text-wrap:pretty;">81 features were compressed into 12 principal components that keep 90.9% of the information. k-means then split the materials into five groups of similar ones.</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <sc-for list="{{ clusterCards }}" as="c" hint-placeholder-count="5">
+          <div style="display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:12px;background:#2A2A2D;border-radius:20px;padding:12px 14px;">
+            <div style="width:40px;height:40px;border-radius:50%;background:{{ c.color }};color:#1C1C1E;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;">{{ c.id }}</div>
+            <div style="display:flex;flex-direction:column;gap:2px;min-width:0;">
+              <div style="font-size:14px;font-weight:500;">{{ c.n }} materials</div>
+              <div style="font-size:12px;color:#9A9AA0;">Typically {{ c.els }} elements</div>
+            </div>
+            <div style="text-align:right;"><div style="font-size:16px;font-weight:600;font-variant-numeric:tabular-nums;">{{ c.tc }}</div><div style="font-size:11px;color:#8E8E94;">median Tc</div></div>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ isStability }}" hint-placeholder-val="{{ false }}">
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px;align-items:start;">
+    <section style="background:#1C1C1E;border-radius:32px;padding:28px;display:flex;flex-direction:column;gap:22px;">
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <div style="font-size:13px;color:#9A9AA0;">Do the clusters come back when the data are resampled?</div>
+        <div style="font-size:22px;font-weight:600;">Yes, but so does noise</div>
+        <div style="font-size:14px;color:#C8C8CC;text-wrap:pretty;">Agreement is the share of materials that land in the same cluster again after 100 resamples. Shuffled data with no real structure agrees almost as well.</div>
+      </div>
+      <div style="display:flex;gap:16px;flex-wrap:wrap;">
+        <div style="flex:1;min-width:160px;background:#2A2A2D;border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:4px;">
+          <div style="font-size:44px;font-weight:600;letter-spacing:-1px;color:#8C8CFF;">0.964</div>
+          <div style="font-size:13px;color:#C8C8CC;">Real data</div>
+        </div>
+        <div style="flex:1;min-width:160px;background:#2A2A2D;border-radius:24px;padding:20px;display:flex;flex-direction:column;gap:4px;">
+          <div style="font-size:44px;font-weight:600;letter-spacing:-1px;color:#B5B5BA;">0.962</div>
+          <div style="font-size:13px;color:#C8C8CC;">Shuffled noise</div>
+        </div>
+      </div>
+      <div style="background:#6464EC;border-radius:20px;padding:16px 18px;font-size:14px;text-wrap:pretty;">A difference of 0.002 means high agreement alone does not prove the families are real.</div>
+    </section>
+    <section style="background:#1C1C1E;border-radius:32px;padding:28px;display:flex;flex-direction:column;gap:18px;">
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <div style="font-size:13px;color:#9A9AA0;">Cluster by cluster</div>
+        <div style="font-size:14px;color:#C8C8CC;text-wrap:pretty;">The white line is what noise reaches (0.970). Only C4, the copper-oxide-heavy group, clears it.</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <sc-for list="{{ stab }}" as="s" hint-placeholder-count="5">
+          <div style="display:grid;grid-template-columns:36px minmax(0,1fr) 52px;align-items:center;gap:12px;font-size:13px;">
+            <span style="font-weight:600;">{{ s.id }}</span>
+            <div style="position:relative;height:14px;background:#2A2A2D;border-radius:999px;">
+              <div style="position:absolute;inset:0 auto 0 0;width:{{ s.w }};background:{{ s.color }};border-radius:999px;transform-origin:left;transform:{{ growX }};transition:transform 1s cubic-bezier(.2,.8,.2,1);"></div>
+              <div style="position:absolute;top:-4px;bottom:-4px;left:85%;width:2px;background:#fff;"></div>
+            </div>
+            <span style="text-align:right;font-variant-numeric:tabular-nums;">{{ s.v }}</span>
+          </div>
+        </sc-for>
+        <div style="display:grid;grid-template-columns:36px minmax(0,1fr) 52px;gap:12px;font-size:11px;color:#8E8E94;"><span></span><div style="display:flex;justify-content:space-between;"><span>0.80</span><span>0.90</span><span>1.00</span></div><span></span></div>
+      </div>
+    </section>
+  </div>
+  </sc-if>
+
+  <sc-if value="{{ isTc }}" hint-placeholder-val="{{ false }}">
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:20px;align-items:start;">
+    <section style="background:#1C1C1E;border-radius:32px;padding:28px;display:flex;flex-direction:column;gap:18px;">
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <div style="font-size:13px;color:#9A9AA0;">Median Tc per cluster</div>
+        <div style="font-size:22px;font-weight:600;">Clusters look very different</div>
+        <div style="font-size:14px;color:#C8C8CC;text-wrap:pretty;">But the warm clusters are also the ones with more elements per material.</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:12px;">
+        <sc-for list="{{ tcBars }}" as="b" hint-placeholder-count="5">
+          <div style="display:grid;grid-template-columns:36px minmax(0,1fr) 64px;align-items:center;gap:12px;font-size:13px;">
+            <span style="font-weight:600;">{{ b.id }}</span>
+            <div style="height:14px;background:#2A2A2D;border-radius:999px;overflow:hidden;"><div style="height:100%;width:{{ b.w }};background:{{ b.color }};border-radius:999px;transform-origin:left;transform:{{ growX }};transition:transform 1s cubic-bezier(.2,.8,.2,1);"></div></div>
+            <span style="text-align:right;font-variant-numeric:tabular-nums;">{{ b.tc }}</span>
+            <span></span>
+            <span style="font-size:11px;color:#8E8E94;margin-top:-8px;">typically {{ b.els }} elements</span>
+            <span></span>
+          </div>
+        </sc-for>
+      </div>
+    </section>
+    <section style="background:#1C1C1E;border-radius:32px;padding:28px;display:flex;flex-direction:column;gap:22px;">
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <div style="font-size:13px;color:#9A9AA0;">Effect size: how much cluster membership explains Tc (0 = nothing, 1 = everything)</div>
+        <div style="font-size:22px;font-weight:600;">Hold element count fixed and the effect almost vanishes</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:16px;">
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="display:flex;justify-content:space-between;font-size:14px;"><span style="font-weight:500;">No control</span><span style="font-variant-numeric:tabular-nums;">0.632</span></div>
+          <div style="height:14px;background:#2A2A2D;border-radius:999px;overflow:hidden;"><div style="height:100%;width:63.2%;background:#F27F7F;border-radius:999px;transform-origin:left;transform:{{ growX }};transition:transform 1s cubic-bezier(.2,.8,.2,1);"></div></div>
+          <div style="font-size:12px;color:#9A9AA0;">All materials compared together.</div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px;">
+          <div style="display:flex;justify-content:space-between;font-size:14px;"><span style="font-weight:500;">Same element count</span><span style="font-variant-numeric:tabular-nums;">0.033</span></div>
+          <div style="height:14px;background:#2A2A2D;border-radius:999px;overflow:hidden;"><div style="height:100%;width:3.3%;min-width:8px;background:#5CC8E8;border-radius:999px;transform-origin:left;transform:{{ growX }};transition:transform 1s .1s cubic-bezier(.2,.8,.2,1);"></div></div>
+          <div style="font-size:12px;color:#9A9AA0;">Only materials with the same number of elements are compared.</div>
+        </div>
+      </div>
+      <div style="background:#6464EC;border-radius:20px;padding:16px 18px;font-size:14px;text-wrap:pretty;">Most of the gap between clusters comes from how many elements their materials have, not from the clusters themselves.</div>
+    </section>
+  </div>
+  </sc-if>
+
+  </div>
+
+  <footer style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;font-size:12px;">
+    <span>Data: Hamidieh (2018), UCI Superconductivity Data (CC BY 4.0). Gradient boosting, out-of-fold predictions.</span>
+    <span>Invariants</span>
+  </footer>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;autoReveal&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:false,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Reveal&quot;},&quot;revealSpeed&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;fast&quot;,&quot;normal&quot;,&quot;slow&quot;],&quot;default&quot;:&quot;normal&quot;,&quot;tsType&quot;:&quot;string&quot;,&quot;section&quot;:&quot;Reveal&quot;}}">
+const SYM = 'H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og'.split(' ');
+const NAME = 'hydrogen helium lithium beryllium boron carbon nitrogen oxygen fluorine neon sodium magnesium aluminium silicon phosphorus sulfur chlorine argon potassium calcium scandium titanium vanadium chromium manganese iron cobalt nickel copper zinc gallium germanium arsenic selenium bromine krypton rubidium strontium yttrium zirconium niobium molybdenum technetium ruthenium rhodium palladium silver cadmium indium tin antimony tellurium iodine xenon caesium barium lanthanum cerium praseodymium neodymium promethium samarium europium gadolinium terbium dysprosium holmium erbium thulium ytterbium lutetium hafnium tantalum tungsten rhenium osmium iridium platinum gold mercury thallium lead bismuth polonium astatine radon francium radium actinium thorium protactinium uranium neptunium plutonium americium curium berkelium californium einsteinium fermium mendelevium nobelium lawrencium rutherfordium dubnium seaborgium bohrium hassium meitnerium darmstadtium roentgenium copernicium nihonium flerovium moscovium livermorium tennessine oganesson'.split(' ');
+const EN = {}; SYM.forEach((s, i) => EN[s] = NAME[i]);
+const IDE = [['O','oxide'],['F','fluoride'],['Cl','chloride'],['Br','bromide'],['I','iodide'],['S','sulfide'],['Se','selenide'],['Te','telluride'],['N','nitride'],['P','phosphide'],['As','arsenide'],['Sb','antimonide'],['C','carbide'],['B','boride'],['Si','silicide'],['Ge','germanide'],['H','hydride']];
+const CL = ['#5CC8E8', '#F27F7F', '#8C8CFF', '#F5B847', '#5BD17A'];
+const FAM = '#8C8CFF', NEW = '#F5B847', REAL = '#5BD17A';
+const EXAMPLES = [[74,'YBCO','Yttrium barium copper oxide'],[2014,'Hg-1223','Mercury barium calcium copper oxide'],[363,'Bi-2212','Bismuth strontium calcium copper oxide'],[716,'Tl-2223','Thallium barium calcium copper oxide'],[8,'LSCO','Lanthanum strontium copper oxide'],[7176,'MgB₂','Magnesium diboride'],[7566,'Nb₃Sn','Niobium-tin'],[12690,'BaFe₂As₂','Barium iron arsenide'],[12726,'FeSe','Iron selenide'],[7192,'NbSe₂','Niobium diselenide'],[1502,'Cs₃C₆₀','Caesium fulleride'],[4276,'Sr₂RuO₄','Strontium ruthenate'],[7200,'CeCu₂Si₂','Cerium copper silicide']];
+const EXMAP = {}; EXAMPLES.forEach(e => EXMAP[e[0]] = e);
+const SUB = '₀₁₂₃₄₅₆₇₈₉';
+const sub = f => f.replace(/[0-9]/g, d => SUB[d]);
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const TCMAX = 150;
+function ptPos(z) {
+  if (z === 1) return [1, 1]; if (z === 2) return [1, 18];
+  if (z <= 4) return [2, z - 2]; if (z <= 10) return [2, z + 8];
+  if (z <= 12) return [3, z - 10]; if (z <= 18) return [3, z];
+  if (z <= 36) return [4, z - 18]; if (z <= 54) return [5, z - 36];
+  if (z <= 56) return [6, z - 54]; if (z <= 71) return [9, z - 54]; if (z <= 86) return [6, z - 68];
+  if (z <= 88) return [7, z - 86]; if (z <= 103) return [10, z - 86]; return [7, z - 100];
+}
+function hexRgb(h) { return [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); }
+const TCSTOPS = ['#5CC8E8', '#8C8CFF', '#F5B847', '#F27F7F'].map(hexRgb);
+function tcColor(t) {
+  const u = Math.min(1, Math.sqrt(Math.max(0, t) / 140)) * 3, i = Math.min(2, Math.floor(u)), f = u - i;
+  const a = TCSTOPS[i], b = TCSTOPS[i + 1];
+  return 'rgb(' + a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(',') + ')';
+}
+
+class Component extends DCLogic {
+  state = { loaded: false, tab: 'demo', tabIn: true, mode: 'examples', q: '', selEls: [], sel: null, phase: 'idle', prog: 0, pfS: 0, pnS: 0, rtS: 0, lanesOn: false, realOn: false, hover: null, colorBy: 'cluster', heroIn: true };
+  mapA = React.createRef();
+  mapB = React.createRef();
+  timers = [];
+
+  componentDidMount() {
+    fetch('data/materials.json').then(r => r.json()).then(D => {
+      const N = D.f.length, mats = new Array(N), elCount = {};
+      for (let i = 0; i < N; i++) {
+        const f = D.f[i], els = [];
+        f.replace(/([A-Z][a-z]?)/g, (m, s) => { if (!els.includes(s)) els.push(s); return m; });
+        els.forEach(s => elCount[s] = (elCount[s] || 0) + 1);
+        let title, subt = null;
+        if (EXMAP[i]) { title = EXMAP[i][1]; subt = EXMAP[i][2]; }
+        else if (D.n[i]) { const p = D.n[i].split(', '); title = cap(p[0]); subt = p[1] ? cap(p.slice(1).join(', ')) : null; }
+        else title = cap(this.genName(els));
+        mats[i] = { i, f, fs: sub(f), els, cl: D.c[i], t: D.t[i], pf: D.pf[i], pn: D.pn[i], x: D.x[i], y: D.y[i], title, sub: subt, hay: (title + ' ' + (subt || '') + ' ' + f + ' ' + (D.n[i] || '')).toLowerCase() };
+      }
+      let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      mats.forEach(m => { x0 = Math.min(x0, m.x); x1 = Math.max(x1, m.x); y0 = Math.min(y0, m.y); y1 = Math.max(y1, m.y); });
+      this.ext = { x0, x1, y0, y1 };
+      this.mats = mats; this.elCount = elCount;
+      this.order = mats.slice().sort((a, b) => a.t - b.t).map(m => m.i);
+      this.setState({ loaded: true });
+    });
+    this.onResize = () => this.drawMaps(true);
+    window.addEventListener('resize', this.onResize);
+    this.drawMaps();
+  }
+  componentWillUnmount() { window.removeEventListener('resize', this.onResize); this.clear(); }
+  componentDidUpdate() { this.drawMaps(); }
+
+  genName(els) {
+    if (els.length === 1) return EN[els[0]] || els[0];
+    const an = IDE.find(a => els.includes(a[0]));
+    const rest = els.filter(s => !an || s !== an[0]).map(s => EN[s] || s);
+    return rest.join(' ') + (an ? ' ' + an[1] : '');
+  }
+
+  drawMaps(force) {
+    [this.mapA.current, this.mapB.current].forEach(c => { if (c) this.drawMap(c, force); });
+  }
+  drawMap(c, force) {
+    if (!this.mats) return;
+    const w = c.clientWidth, h = c.clientHeight;
+    if (!w || !h) return;
+    const sig = [w, h, this.state.colorBy, this.state.sel].join('|');
+    if (!force && c._sig === sig) return;
+    c._sig = sig;
+    const dpr = window.devicePixelRatio || 1;
+    c.width = w * dpr; c.height = h * dpr;
+    const ctx = c.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    const { x0, x1, y0, y1 } = this.ext, pad = 22;
+    const px = new Float32Array(this.mats.length), py = new Float32Array(this.mats.length);
+    this.mats.forEach(m => { px[m.i] = pad + (m.x - x0) / (x1 - x0) * (w - 2 * pad); py[m.i] = h - pad - (m.y - y0) / (y1 - y0) * (h - 2 * pad); });
+    c._px = px; c._py = py;
+    ctx.globalAlpha = 0.75;
+    const s = w > 500 ? 2 : 1.6;
+    if (this.state.colorBy === 'cluster') {
+      [4, 2, 3, 0, 1].forEach(k => { ctx.fillStyle = CL[k]; this.mats.forEach(m => { if (m.cl === k) ctx.fillRect(px[m.i] - s / 2, py[m.i] - s / 2, s, s); }); });
+    } else {
+      this.order.forEach(i => { ctx.fillStyle = tcColor(this.mats[i].t); ctx.fillRect(px[i] - s / 2, py[i] - s / 2, s, s); });
+    }
+    ctx.globalAlpha = 1;
+    const sel = this.state.sel;
+    if (sel != null) {
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.arc(px[sel], py[sel], 9, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(px[sel], py[sel], 3.5, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  moveMap(e, which) {
+    const c = e.currentTarget; if (!c._px) return;
+    const r = c.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+    let best = -1, bd = 100;
+    for (let i = 0; i < c._px.length; i++) { const dx = c._px[i] - mx, dy = c._py[i] - my, d = dx * dx + dy * dy; if (d < bd) { bd = d; best = i; } }
+    const hv = this.state.hover;
+    if (best < 0) { if (hv) this.setState({ hover: null }); return; }
+    if (hv && hv.i === best && hv.map === which) return;
+    this.setState({ hover: { i: best, map: which, x: c._px[best], y: c._py[best] } });
+  }
+
+  clear() { this.timers.forEach(t => clearTimeout(t)); this.timers = []; }
+  speed() { const s = this.props.revealSpeed ?? 'normal'; return s === 'fast' ? 0.5 : s === 'slow' ? 1.7 : 1; }
+  later(fn, ms) { this.timers.push(setTimeout(fn, ms * this.speed())); }
+  countUp(keys, targets, ms, done) {
+    const t0 = performance.now(), dur = ms * this.speed();
+    const tick = now => {
+      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3), o = {};
+      keys.forEach((key, j) => o[key] = targets[j] * e);
+      this.setState(o);
+      if (k < 1) this.timers.push(setTimeout(() => tick(performance.now()), 16)); else if (done) done();
+    };
+    this.timers.push(setTimeout(() => tick(performance.now()), 16));
+  }
+  pick(i) {
+    if (!this.mats) return;
+    this.clear();
+    const m = this.mats[i];
+    this.setState({ sel: i, tab: 'demo', tabIn: this.state.tab === 'demo', phase: 'computing', prog: 0, pfS: 0, pnS: 0, rtS: 0, lanesOn: false, realOn: false, heroIn: false, hover: null });
+    this.timers.push(setTimeout(() => this.setState({ heroIn: true, prog: 1, tabIn: true }), 40));
+    this.later(() => {
+      this.setState({ phase: 'counting', lanesOn: true });
+      this.countUp(['pfS', 'pnS'], [m.pf, m.pn], 1200, () => {
+        this.setState({ phase: 'ready' });
+        if (this.props.autoReveal) this.later(() => this.reveal(), 700);
+      });
+    }, 850);
+  }
+  reveal() {
+    const m = this.mats[this.state.sel];
+    this.setState({ phase: 'revealing', realOn: true });
+    this.countUp(['rtS'], [m.t], 1000, () => this.setState({ phase: 'revealed' }));
+  }
+  goTab(t) {
+    if (t === this.state.tab) return;
+    this.setState({ tab: t, tabIn: false, hover: null });
+    this.timers.push(setTimeout(() => this.setState({ tabIn: true }), 40));
+  }
+  row(m) { return { title: m.title, formula: m.fs, cl: 'C' + m.cl, nEl: m.els.length, pick: () => this.pick(m.i) }; }
+
+  renderVals() {
+    const S = this.state, mats = this.mats, ok = !!mats;
+    const tabs = [['demo', 'Demo'], ['regression', 'Regression'], ['clusters', 'Clusters'], ['stability', 'Stability'], ['tc', 'Tc by cluster']].map(([k, l]) => ({ label: l, go: () => this.goTab(k), bg: S.tab === k ? '#fff' : 'transparent', fg: S.tab === k ? '#1C1C1E' : '#B5B5BA' }));
+    const modes = [['examples', 'Examples'], ['map', 'Cluster map'], ['table', 'Periodic table']].map(([k, l]) => ({ label: l, go: () => this.setState({ mode: k, hover: null }), bg: S.mode === k ? '#fff' : 'transparent', fg: S.mode === k ? '#1C1C1E' : '#fff', bd: S.mode === k ? '#fff' : '#3A3A3E' }));
+    const colorModes = [['cluster', 'Cluster'], ['tc', 'Measured Tc']].map(([k, l]) => ({ label: l, go: () => this.setState({ colorBy: k }), bg: S.colorBy === k ? '#fff' : 'transparent', fg: S.colorBy === k ? '#1C1C1E' : '#C8C8CC' }));
+    const legend = S.colorBy === 'cluster' ? CL.map((c, k) => ({ color: c, label: 'C' + k })) : [[0, 'near 0 K'], [10, '10 K'], [40, '40 K'], [90, '90 K'], [130, '130 K+']].map(([t, l]) => ({ color: tcColor(t), label: l }));
+
+    const q = S.q.trim().toLowerCase();
+    let results = [], searchCount = '';
+    if (q && ok) {
+      const hits = [];
+      for (const m of mats) if (m.hay.includes(q)) hits.push(m);
+      hits.sort((a, b) => (!!b.sub - !!a.sub) || (a.f.length - b.f.length));
+      results = hits.slice(0, 40).map(m => this.row(m));
+      searchCount = hits.length ? (hits.length > 40 ? 'Showing 40 of ' + hits.length.toLocaleString() + ' matches' : hits.length + ' match' + (hits.length > 1 ? 'es' : '')) : 'No materials match. Try a formula like CuO or a name like iron selenide.';
+    } else if (q) searchCount = 'Loading materials…';
+
+    const examples = EXAMPLES.map(([i, t, s]) => ({ title: t, sub: s, formula: sub(ok ? mats[i].f : ''), cl: ok ? 'C' + mats[i].cl : '', bd: S.sel === i ? '#8C8CFF' : 'transparent', pick: () => this.pick(i) }));
+
+    const ptable = SYM.map((s, z) => {
+      const [row, col] = ptPos(z + 1), n = ok ? (this.elCount[s] || 0) : 0, on = S.selEls.includes(s);
+      return { sym: s, row, col, tip: cap(NAME[z]) + (n ? ' · in ' + n.toLocaleString() + ' materials' : ' · not in the data'), cur: n ? 'pointer' : 'default', bg: on ? '#fff' : n ? '#2A2A2D' : 'transparent', fg: on ? '#1C1C1E' : n ? '#fff' : '#4A4A4F',
+        toggle: () => { if (!n) return; this.setState(st => ({ selEls: st.selEls.includes(s) ? st.selEls.filter(x => x !== s) : st.selEls.concat(s) })); } };
+    });
+    let elResults = [], elCount = '';
+    if (S.selEls.length && ok) {
+      const hits = mats.filter(m => S.selEls.every(s => m.els.includes(s)));
+      hits.sort((a, b) => (!!b.sub - !!a.sub) || (a.els.length - b.els.length) || (a.f.length - b.f.length));
+      elResults = hits.slice(0, 40).map(m => this.row(m));
+      elCount = hits.length.toLocaleString() + ' materials contain ' + S.selEls.join(' + ') + (hits.length > 40 ? ' · first 40 shown' : '');
+    }
+
+    const tip = which => {
+      const h = S.hover;
+      if (!ok || !h || h.map !== which) return { show: false };
+      const m = mats[h.i];
+      return { show: true, x: h.x, y: h.y, title: m.title, formula: m.fs };
+    };
+
+    const m = ok && S.sel != null ? mats[S.sel] : null;
+    const ph = S.phase, rev = ph === 'revealing' || ph === 'revealed', done = ph === 'revealed';
+    const f1 = v => v.toFixed(1);
+    const errTxt = (p, t) => { const e = p - t; return Math.abs(e) < 0.05 ? 'Spot on.' : 'Off by ' + f1(Math.abs(e)) + ' K, ' + (e > 0 ? 'too high.' : 'too low.'); };
+    const pctW = v => Math.max(0, Math.min(100, v / TCMAX * 100)).toFixed(2) + '%';
+    let cur = {}, steps = [], misses = [], tiles = [], statusLine = '', lanes = [], verdict = '', verdictSub = '';
+    if (m) {
+      cur = { idLabel: 'Material #' + m.i + ' of 15,170', cl: 'C' + m.cl, clColor: CL[m.cl], nEl: m.els.length, title: m.title, formula: m.fs, sub: m.sub, hasSub: !!m.sub };
+      const st = (state) => state === 'done' ? { dot: '10px', dotBg: REAL, ring: 'none', fg: '#fff', line: REAL } : state === 'active' ? { dot: '14px', dotBg: REAL, ring: '0 0 0 5px rgba(91,209,122,.22)', fg: '#fff', line: '#3A3A3E' } : { dot: '8px', dotBg: '#4A4A4F', ring: 'none', fg: '#8E8E94', line: '#3A3A3E' };
+      const counting = ph !== 'computing';
+      steps = [
+        Object.assign(st(counting ? 'done' : 'active'), { title: counting ? 'Held out of training' : 'Computing…', sub: 'Out-of-fold: the model never saw this material.', value: '', vColor: '#fff', lineOp: 1 }),
+        Object.assign(st(rev ? 'done' : counting ? 'active' : 'pending'), { title: 'Familiar prediction', sub: done ? errTxt(m.pf, m.t) : 'Relatives were in training. Typical miss 6.6 K.', value: counting ? f1(S.pfS) + ' K' : '–', vColor: FAM, lineOp: 1 }),
+        Object.assign(st(rev ? 'done' : counting ? 'active' : 'pending'), { title: 'New-family prediction', sub: done ? errTxt(m.pn, m.t) : 'Its whole cluster was held out. Typical miss 14.9 K.', value: counting ? f1(S.pnS) + ' K' : '–', vColor: NEW, lineOp: 1 }),
+        Object.assign(st(done ? 'done' : rev ? 'active' : 'pending'), { title: 'Measured Tc', sub: rev ? 'Median of the lab measurements for this material.' : 'Hidden until you reveal it.', value: rev ? f1(S.rtS) + ' K' : '?', vColor: rev ? REAL : '#4A4A4F', lineOp: 0 }),
+      ];
+      const eChip = (p) => { const e = p - m.t; return (e > 0 ? '+' : e < 0 ? '−' : '±') + f1(Math.abs(e)) + ' K off'; };
+      tiles = [
+        { label: 'Familiar', dot: FAM, value: counting ? f1(S.pfS) : '–', bg: '#2A2A2D', fg: '#fff', chip: done ? eChip(m.pf) : 'typical miss 6.6 K', chipBg: '#1C1C1E' },
+        { label: 'New family', dot: NEW, value: counting ? f1(S.pnS) : '–', bg: '#2A2A2D', fg: '#fff', chip: done ? eChip(m.pn) : 'typical miss 14.9 K', chipBg: '#1C1C1E' },
+        { label: 'Measured', dot: rev ? '#10240F' : '#4A4A4F', value: rev ? f1(S.rtS) : '?', bg: rev ? REAL : '#232326', fg: rev ? '#10240F' : '#8E8E94', chip: rev ? 'lab median' : 'hidden', chipBg: rev ? 'rgba(16,36,15,.15)' : '#1C1C1E' },
+      ];
+      statusLine = ph === 'computing' ? 'Asking the model…' : 'Out-of-fold: the model never saw this material during training.';
+      const dur = (1.2 * this.speed()).toFixed(2) + 's';
+      lanes = [
+        { tag: 'Familiar', color: FAM, w: S.lanesOn ? pctW(m.pf) : '0%', op: S.lanesOn ? 1 : 0, top: '0px', h: '88px', dur },
+        { tag: 'New family', color: NEW, w: S.lanesOn ? pctW(m.pn) : '0%', op: S.lanesOn ? 1 : 0, top: '30px', h: '58px', dur },
+        { tag: 'Measured', color: REAL, w: S.realOn ? pctW(m.t) : '0%', op: S.realOn ? 1 : 0, top: '60px', h: '28px', dur: (1.0 * this.speed()).toFixed(2) + 's' },
+      ];
+      const ef = Math.abs(m.pf - m.t), en = Math.abs(m.pn - m.t);
+      const mx = Math.max(ef, en, 0.1);
+      misses = [['Familiar', FAM, m.pf, ef], ['New family', NEW, m.pn, en]].map(([l, c, p, e]) => ({ label: l, color: c, v: (p > m.t ? '+' : p < m.t ? '−' : '') + f1(e) + ' K', w: (done ? Math.max(2, e / mx * 100) : 0).toFixed(1) + '%' }));
+      verdict = 'Smaller bar = closer to the measured ' + f1(m.t) + ' K';
+      verdictSub = ef <= en ? 'The familiar model came closer (' + f1(ef) + ' K vs ' + f1(en) + ' K). Knowing a material\u2019s relatives helps.' : 'Here the new-family model came closer (' + f1(en) + ' K vs ' + f1(ef) + ' K). That happens for some materials, but on average it misses by more.';
+    }
+
+    const strataRaw = [[2, 0.29, 2272], [3, 0.66, 2873], [4, 0.88, 2605], [5, 0.86, 4347], [6, 0.81, 2273], [7, 0.80, 800]];
+    const g = S.tabIn;
+    return {
+      tabs, modes, colorModes, legend,
+      tabOp: g ? 1 : 0, tabTf: g ? 'translateY(0)' : 'translateY(14px)',
+      growX: g ? 'scaleX(1)' : 'scaleX(0)', growY: g ? 'scaleY(1)' : 'scaleY(0)',
+      isDemo: S.tab === 'demo', isRegression: S.tab === 'regression', isClusters: S.tab === 'clusters', isStability: S.tab === 'stability', isTc: S.tab === 'tc',
+      q: S.q, onQ: e => this.setState({ q: e.target.value }), hasQuery: !!q, noQuery: !q, results, searchCount,
+      modeExamples: S.mode === 'examples', modeMap: S.mode === 'map', modeTable: S.mode === 'table',
+      examples, ptable, hasEls: S.selEls.length > 0, elResults, elCount, clearEls: () => this.setState({ selEls: [] }),
+      mapA: this.mapA, mapB: this.mapB,
+      moveA: e => this.moveMap(e, 'A'), moveB: e => this.moveMap(e, 'B'),
+      leaveMap: () => this.setState({ hover: null }),
+      clickMap: () => { if (S.hover) this.pick(S.hover.i); },
+      tipA: tip('A'), tipB: tip('B'),
+      pickRandom: () => ok && this.pick(Math.floor(Math.random() * mats.length)),
+      pickYbco: () => this.pick(74),
+      noSel: !m, hasSel: !!m, cur, tiles, statusLine, lanes,
+      ticks: [0, 25, 50, 75, 100, 125, 150].map(t => t + ''),
+      heroOp: S.heroIn ? 1 : 0, heroTf: S.heroIn ? 'translateY(0)' : 'translateY(10px)',
+      progW: ph === 'computing' ? (S.prog ? '100%' : '0%') : '100%', progOp: ph === 'computing' ? 1 : 0,
+      canReveal: ph === 'ready', waiting: ph === 'computing' || ph === 'counting', waitLabel: ph === 'computing' ? 'Asking the model…' : 'Predicting…',
+      reveal: () => this.reveal(), revealed: done, misses, verdict, verdictSub,
+      strata: strataRaw.map(([k, r, n]) => ({ k: k + ' el.', r2: r.toFixed(2), h: (r * 100) + '%', n: n.toLocaleString(), color: k === 2 ? '#F27F7F' : '#8C8CFF' })),
+      clusterCards: [[0, 1852, 7.9, 4], [1, 1491, 73.0, 6], [2, 3442, 3.5, 2], [3, 2251, 7.7, 4], [4, 6134, 56.5, 5]].map(([k, n, tc, e]) => ({ id: 'C' + k, color: CL[k], n: n.toLocaleString(), tc: tc.toFixed(1) + ' K', els: e })),
+      stab: [[0, 0.878], [1, 0.948], [2, 0.959], [3, 0.912], [4, 0.994]].map(([k, v]) => ({ id: 'C' + k, v: v.toFixed(3), w: ((v - 0.8) / 0.2 * 100).toFixed(1) + '%', color: v > 0.97 ? REAL : '#6A6A72' })),
+      tcBars: [[2, 3.5, 2], [3, 7.7, 4], [0, 7.9, 4], [4, 56.5, 5], [1, 73.0, 6]].map(([k, tc, e]) => ({ id: 'C' + k, tc: tc.toFixed(1) + ' K', w: (tc / 80 * 100).toFixed(1) + '%', color: CL[k], els: e })),
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -15,6 +15,12 @@ conda env create -f environment.yml
 snakemake --cores 1
 ```
 
+Or run the demo in Docker (rebuilds every data file from `data/raw/train.csv` inside the image):
+
+```bash
+docker compose up --build   # http://localhost:8000/
+```
+
 ## Layout
 
 ```

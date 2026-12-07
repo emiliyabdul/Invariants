@@ -31,3 +31,8 @@ venv/
 .ipynb_checkpoints/
 .coverage
 htmlcov/
+
+# demo frontend: uploads hold a copy of unique_m.csv and media
+demo/frontend/uploads/
+demo/frontend/.thumbnail
+demo/out/

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Invariants: guess the Tc</title>
+<style>
+  body { font: 16px system-ui, sans-serif; max-width: 640px; margin: 40px auto; padding: 0 16px; color: #222; }
+  input { width: 100%; padding: 10px; font-size: 16px; box-sizing: border-box; }
+  button { padding: 8px 14px; font-size: 14px; cursor: pointer; }
+  #list div { padding: 8px; border-bottom: 1px solid #eee; cursor: pointer; }
+  #list div:hover { background: #f4f4f4; }
+  #card { margin-top: 24px; padding: 20px; border: 1px solid #ddd; border-radius: 8px; display: none; }
+  .big { font-size: 48px; font-weight: 600; }
+  .row { display: flex; gap: 40px; margin: 16px 0; }
+  #real { opacity: 0; transition: opacity .8s; }
+  #real.show { opacity: 1; }
+  .muted { color: #777; font-size: 14px; }
+</style>
+</head>
+<body>
+<h2>Can the model guess Tc?</h2>
+<input id="q" placeholder="Search a name or formula: YBCO, magnesium diboride, copper oxide, MgB2">
+<p><button id="rand">Random material</button>
+   <label class="muted"><input type="checkbox" id="newfam" style="width:auto"> hide this material's whole family from the model</label></p>
+<div id="list"></div>
+
+<div id="card">
+  <div id="name" style="font-size:22px"></div>
+  <div class="row">
+    <div><div class="muted">Model guess</div><div class="big" id="pred">–</div></div>
+    <div id="real"><div class="muted">Real Tc</div><div class="big" id="realv">–</div></div>
+  </div>
+  <div id="err" class="muted"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let current = null;
+
+async function search() {
+  const r = await (await fetch('/materials?limit=10&q=' + encodeURIComponent($('q').value))).json();
+  $('list').innerHTML = '';
+  r.items.forEach(m => {
+    const d = document.createElement('div');
+    d.textContent = m.formula + (m.name ? '  \u2013  ' + m.name : '');
+    d.onclick = () => pick(m.id);
+    $('list').appendChild(d);
+  });
+}
+
+async function pick(id) {
+  current = await (await fetch('/materials/' + id)).json();
+  play();
+}
+
+function play() {
+  const m = current, pred = $('newfam').checked ? m.pred_new_family : m.pred_familiar;
+  $('card').style.display = 'block';
+  $('name').textContent = m.formula + (m.name ? '  \u2013  ' + m.name : '');
+  $('real').classList.remove('show');
+  $('err').textContent = '';
+  const t0 = performance.now();
+  (function tick(t) {
+    const k = Math.min((t - t0) / 1200, 1);
+    $('pred').textContent = (pred * (1 - Math.pow(1 - k, 3))).toFixed(1) + ' K';
+    if (k < 1) return requestAnimationFrame(tick);
+    setTimeout(() => {
+      $('realv').textContent = m.tc_real.toFixed(1) + ' K';
+      $('real').classList.add('show');
+      const e = pred - m.tc_real;
+      $('err').textContent = 'Off by ' + Math.abs(e).toFixed(1) + ' K (' + (e > 0 ? 'too high' : 'too low') + ')';
+    }, 500);
+  })(t0);
+}
+
+$('q').oninput = search;
+$('newfam').onchange = () => current && play();
+$('rand').onclick = async () => { current = await (await fetch('/materials/random')).json(); play(); };
+search();
+</script>
+</body>
+</html>

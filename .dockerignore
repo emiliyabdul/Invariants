@@ -1,0 +1,15 @@
+# allowlist: only what the pipeline and the app need; data is always rebuilt from raw inside the image
+*
+!Snakefile
+!src
+!demo
+!data/raw
+data/raw/*
+!data/raw/train.csv
+!data/raw/unique_m.csv
+!data/raw/.gitkeep
+demo/out
+demo/frontend/data
+demo/frontend/uploads
+demo/frontend/.thumbnail
+**/__pycache__
