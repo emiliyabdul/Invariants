@@ -2,6 +2,7 @@
 *
 !Snakefile
 !src
+!docker
 !demo
 !data/raw
 data/raw/*
