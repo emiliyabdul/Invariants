@@ -26,7 +26,7 @@ Tc is therefore kept out of every clustering input and only used in 3.6.
 | 3.1 load_clean | done | `results/data/clean.csv` (15,170 materials) |
 | 3.2 eda | done | figures justifying scaling, PCA and the test choice |
 | 3.3 preprocess | done | `X_pca.npy` (K2), `X_scaled.npy` (K1), `y.npy` |
-| 3.4 cluster | done | labels, k chosen by elbow + silhouette, clusters in figures |
+| 3.4 cluster | done | labels,$k$chosen by elbow + silhouette, clusters in figures |
 | 3.5 stability | done | `stability.csv`, per-cluster Jaccard, null baseline |
 | 3.6 stats_tests | done | `tests_table.csv`, stratified permutation test, effect-size bracket |
 | 3.7 figures_tables | done | every figure and table in the paper |
@@ -299,7 +299,7 @@ These help the cluster stage describe what separates the families.
   groups of materials may exist.
 - **PCA compresses 81 features to 12 with 90.9% of the variance kept**, so the feature
   space has strong structure, which is good for k-means.
-- **Not yet known:** whether real, stable families exist. K-means always returns k groups,
+- **Not yet known:** whether real, stable families exist. K-means always returns$k$groups,
   even when there is no structure. Stability (3.5) and the Tc tests (3.6) answer this.
 
 **Limitations carried forward:** chemically very similar materials (e.g. small doping
@@ -311,7 +311,7 @@ changes) are still separate rows, so independence is improved but not perfect.
 **Feeds paper sections:** Methods and Results (clustering and resulting groups).
 
 ### What it is for
-Propose material families from the features alone (Tc is excluded). Because k-means always partitions data into k regions even when no discrete boundaries exist, we sweep across 2 to 10 and evaluate multiple criteria side by side before locking in a single partition by *chosen k* (for 3.5 & 3.6).
+Propose material families from the features alone (Tc is excluded). Because k-means always partitions data into$k$regions even when no discrete boundaries exist, we sweep across 2 to 10 and evaluate multiple criteria side by side before locking in a single partition by *chosen k* (for 3.5 & 3.6).
 
 ### How to reproduce
 ```bash
@@ -328,9 +328,9 @@ Outputs are gitignored; they regenerate from the preprocessed arrays (*SEED = 42
 | `results/cluster/labels.csv` | Cluster assignment per material | inspection, downstream tables |
 | `results/cluster/k_metrics.csv` | Inertia, silhouette, seed ARI/accuracy, and K1-vs-K2 ARI/accuracy in [2,10] | paper table |
 | `results/cluster/k1_k2_crosstab.csv` | Hungarian-aligned contingency table between K2 (PCA) and K1 (scaled) at *chosen k* | robustness comparison |
-| `results/cluster/k_selection.pdf` | 3-panel curve of elbow (inertia), silhouette, and ARI/agreement across k | paper figure |
+| `results/cluster/k_selection.pdf` | 3-panel curve of elbow (inertia), silhouette, and ARI/agreement across$k$| paper figure |
 | `results/cluster/pca_clusters.pdf` | 2D colored scatter of PC1 vs PC2 with centroids at *chosen_k* | paper figure |
-| `results/cluster/pca_clusters_grid.pdf` | 2D PCA scatter plots comparing partitions at k in {2, 3, 5} | Clusters visual comparison |
+| `results/cluster/pca_clusters_grid.pdf` | 2D PCA scatter plots comparing partitions at$k$in {2, 3, 5} | Clusters visual comparison |
 | `results/cluster/k1_k2_crosstab.pdf` | Heatmap of the aligned K2 vs K1 contingency matrix at *chosen k* | paper figure / appendix |
 | `results/cluster/cluster_silhouette.csv` | Per cluster: mean silhouette and share of points with s<0 | Results table (3.4), stability reading (3.5) |
 
@@ -340,46 +340,46 @@ All label files preserve the exact row order of `clean.csv`, so labels match `y.
 | Step | Choice | Result |
 |---|---|---|
 | Algorithm | `KMeans` on 12 PCA components (K2) | deterministic partition across runs |
-| k sweep | Evaluated k in [2,10] using self-written inertia, subsample silhouette (sample_size = 5000), seed ARI (42 vs 43), and K1-vs-K2 ARI/accuracy | table `k_metrics.csv` |
-| Sweep findings | Inertia drops smoothly (717k to 383k) with no sharp elbow, while silhouette peaks at k=2 (0.376) and declines to 0.293 by k=5. Partition agreement across seeds and preprocessing routes holds near 1.00 for k in {2, 3, 5}, but drops at k=4 (K1–K2 ARI 0.68) and k=6 (seed ARI 0.82). | k = 4 and k = 6 ruled out due to instability |
-| Selected k | chosen k = 5 (fixed in after inspecting `k_selection.pdf` and `pca_clusters_grid.pdf`) | Inertia = 523,187.25, Silhouette = 0.293 |
-| Seed check | K2 (seed = 42) vs K2 (seed = 43) at k = 5 | ≈ 1.00, matched accuracy 100% |
-| K1 vs K2 check | Option K2 (12 PCs) vs Option K1 (81 scaled features) at k = 5 | ≈ 0.997, matched accuracy 99,83% |
+|$k$sweep | Evaluated$k$in [2,10] using self-written inertia, subsample silhouette (sample_size = 5000), seed ARI (42 vs 43), and K1-vs-K2 ARI/accuracy | table `k_metrics.csv` |
+| Sweep findings | Inertia drops smoothly (717k to 383k) with no sharp elbow, while silhouette peaks at k=2 (0.376) and declines to 0.293 by k=5. Partition agreement across seeds and preprocessing routes holds near 1.00 for$k$in {2, 3, 5}, but drops at k=4 (K1–K2 ARI 0.68) and k=6 (seed ARI 0.82). |$k= 4, 6$ ruled out due to instability |
+| Selected$k$| chosen $k=5$ (fixed in after inspecting `k_selection.pdf` and `pca_clusters_grid.pdf`) | Inertia = 523,187.25, Silhouette = 0.293 |
+| Seed check | K2 (seed = 42) vs K2 (seed = 43) at $k = 5$ | ≈ 1.00, matched accuracy 100% |
+| K1 vs K2 check | Option K2 (12 PCs) vs Option K1 (81 scaled features) at $k = 5$ | ≈ 0.997, matched accuracy 99,83% |
 | Cluster sizes | Distribution of the 15,170 materials across the 5 clusters | C0: 1,852 (12.2%), C1: 1,491 (9.8%), C2: 3,442 (22.7%), C3: 2,251 (14.8%), C4: 6,134 (40.4%) |
 
 
-### Visual comparison across candidate k (`pca_clusters_grid.pdf`)
+### Visual comparison across candidate$k$(`pca_clusters_grid.pdf`)
 
-- **k = 2 (silhouette = 0.376, seed & K1–K2 ≈ 1.00):** Divides the materials mostly along PC1 (compositional spread in ionisation energy and atomic radius) into two broad groups: simple, low-spread materials and complex, multi-element compounds. Although this gives the highest silhouette score and matches the bimodal Tc pattern from EDA, it combines several different multi-element subgroups into a single large cluster.
+- **$k = 2$ (silhouette = 0.376, seed & K1–K2 ≈ 1.00):** Divides the materials mostly along PC1 (compositional spread in ionisation energy and atomic radius) into two broad groups: simple, low-spread materials and complex, multi-element compounds. Although this gives the highest silhouette score and matches the bimodal Tc pattern from EDA, it combines several different multi-element subgroups into a single large cluster.
 
-- **k = 3 (silhouette = 0.336, seed & K1–K2 ARI 1.00):** Sits near the main bend of the inertia curve. Here, the multi-element group splits along PC2 (fusion heat spread and mean atomic radius) into two branches, while still keeping almost identical assignments across different random seeds and preprocessing options.
+- **$k = 3$ (silhouette = 0.336, seed & K1–K2 ARI 1.00):** Sits near the main bend of the inertia curve. Here, the multi-element group splits along PC2 (fusion heat spread and mean atomic radius) into two branches, while still keeping almost identical assignments across different random seeds and preprocessing options.
 
-- **k = 5 (chosen k, silhouette = 0.293, seed & K1–K2 ≈ 1.00):** Divides into five finer material families without sacrificing seed stability or K1-vs-K2 preprocessing consistency (unlike k = 4, 6, which exhibit sharp agreement drops).
+- **$k = 5$ (chosen k, silhouette = 0.293, seed & K1–K2 ≈ 1.00):** Divides into five finer material families without sacrificing seed stability or K1-vs-K2 preprocessing consistency (unlike $k= 4, 6$ , which exhibit sharp agreement drops).
 
 ### Decisions and why (Methods)
 - **Option K2 (12 PCA components) as reference clustering:** Using the 12 orthogonal PCA features from 3.3 (90.9% variance) prevents correlated within-property statistics from overweighting Euclidean distances. Option K1 (`X_scaled.npy`, 81 features) is clustered in parallel to verify that results do not depend on PCA.
-- **Multi-criteria k selection:** Because inertia drops smoothly without a sharp elbow and silhouette favors smaller k, inertia, silhouette, seed ARI, and K1-vs-K2 agreement together rule out unstable splits (k = 4, 6) and select k = 5 for its stability (ARI ≈ 1.0) and separation along the top principal components (3.3).
+- **Multi-criteria$k$selection:** Because inertia drops smoothly without a sharp elbow and silhouette favors smaller k, inertia, silhouette, seed ARI, and K1-vs-K2 agreement together rule out unstable splits ($k = 4, 6$) and select $k=5$ for its stability (ARI ≈ 1.0) and separation along the top principal components (3.3).
 - **Deterministic setup & custom metrics:** Seed=42 with n_init=20 avoids poor local minima. Inertia, subsample silhouette, ARI, and Hungarian label alignment (`linear_sum_assignment`) are self-written as pure functions and unit-tested.
 - **No circularity:** `y.npy` (`critical_temp`) is never loaded in `src/cluster.py`.
 
 ### Limitations
-- **Method assumptions:** K-means partitions any continuous space into k roughly spherical groups; whether these boundaries survive sample perturbations or explain Tc must be tested in 3.5 and 3.6.
+- **Method assumptions:** K-means partitions any continuous space into$k$roughly spherical groups; whether these boundaries survive sample perturbations or explain Tc must be tested in 3.5 and 3.6.
 - **2D projection:** `pca_clusters.pdf` and `pca_clusters_grid.pdf` show only PC1 vs. PC2 (49.8% of variance), so groups that overlap in 2D also separate along PC3–PC12.
 
 ### Tests (`tests/test_cluster.py`, 5 tests, all passing)
 - Custom inertia and subsample silhouette match build-in parameters, custom ARI and Hungarian-aligned agreement are permutation-invariant and match `adjusted_rand_score`.
 - Silhouette edge cases (single cluster (0.0) and singleton clusters) execute without `NaN` or division by zero.
-- Invalid inputs (k<=0 or k > n_samples, centroid dimension mismatch, unequal label lengths) raise `ValueError`.
+- Invalid inputs (k<=0 or k>n_samples, centroid dimension mismatch, unequal label lengths) raise `ValueError`.
 - End-to-end `main()` writes row-aligned `labels.npy` and non-empty csv/pdf.
 
 
 ### Suggested figures/tables for the paper
 - `k_selection.pdf`: justifies chosen k using elbow, silhouette, and seed/preprocessing agreement curves side by side.
-- `pca_clusters.pdf` or `pca_clusters_grid.pdf`: illustrate how partitions evolve across k in {2, 3, 5} and display the final k=5 clusters in PC1–PC2 space.
+- `pca_clusters.pdf` or `pca_clusters_grid.pdf`: illustrate how partitions evolve across $k$ in {2, 3, 5} and display the final $k=5$ clusters in PC1–PC2 space.
 
 ### For paper (Results & Discussion framing)
-- **Continuous space, not isolated islands:** Moderate silhouette scores (~0.29–0.38) show that superconductors occupy a continuous chemical space with denser places rather than disconnected groups. Present the k = 5 clusters as reproducible summaries of broad compositional groups, not proof of rigid natural categories.
-- **Why k = 5 works:** Rather than claiming 5 is the final number of groups, k = 5 should be described as the finest resolution that remains reproducible across random seeds and preprocessing routes (ARI ≈ 1.0) while separating materials along physical axes (compositional spread on PC1, fusion heat/atomic radius on PC2, and mixing entropy on PC3).
+- **Continuous space, not isolated islands:** Moderate silhouette scores (~0.29–0.38) show that superconductors occupy a continuous chemical space with denser places rather than disconnected groups. Present the $k = 5$ clusters as reproducible summaries of broad compositional groups, not proof of rigid natural categories.
+- **Why $k= 5$ works:** Rather than claiming 5 is the final number of groups, $k= 5$ should be described as the finest resolution that remains reproducible across random seeds and preprocessing routes (ARI ≈ 1.0) while separating materials along physical axes (compositional spread on PC1, fusion heat/atomic radius on PC2, and mixing entropy on PC3).
 ---
 
 ## 3.5 stability — DONE
