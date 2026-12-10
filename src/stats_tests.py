@@ -63,13 +63,7 @@ def epsilon_squared(h, n):
 
 
 def stratified_epsilon_squared(h_total, n, n_strata):
-    """Effect size for the summed-H statistic, so the bands still apply.
-
-    Each stratum contributes at most n_s - 1 to the sum, so the most the summed H
-    can be is the sum of (n_s - 1), which is n - n_strata. Dividing by that puts
-    the result back on a 0 to 1 scale. Dividing by n_strata as well would cap it
-    at 1 / n_strata, and the 0.14 "large" band would be unreachable.
-    """
+    """Effect size for the summed-H statistic, so the bands still apply."""
     return h_total / (n - n_strata)
 
 
