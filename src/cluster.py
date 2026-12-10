@@ -400,7 +400,8 @@ def summarise(scores_by_group, bands, worst, key):
     rows = []
     for name, values in scores_by_group.items():
         v = np.asarray(values)
-        rows.append({key: name, "n_repeats": len(v), "mean": v.mean(), "std": v.std(ddof=1),
+        rows.append({key: name, "n_repeats": len(v), "mean": v.mean(), 
+                     "std": v.std(ddof=1) if len(v) > 1 else np.nan,
                      "lo_2.5": np.percentile(v, 2.5), "hi_97.5": np.percentile(v, 97.5),
                      "verdict": band(v.mean(), bands, worst)})
     return pd.DataFrame(rows)

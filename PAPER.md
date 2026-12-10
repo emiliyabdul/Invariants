@@ -593,7 +593,7 @@ remainder is small.
 - `tc_by_cluster_stratified.pdf` — the argument in one picture: inside every element-count
   stratum, C1 and C4 still sit above C0, C2 and C3.
 - `tests_table.csv` and `cluster_tc_profile.csv` as Results tables.
-- Plain-language companion: `step_3.6_results.pdf` (not a paper asset).
+
 
 
 ## 3.7 figures_tables — DONE
@@ -608,8 +608,8 @@ Collect the final figures generated across stages 3.2–3.6, convert the result 
 snakemake --cores 1
 # or run standalone after stages 3.1–3.6:
 python -m src.figures results results/paper
-Outputs are gitignored and regenerate deterministically from upstream results/ files.
 ```
+Outputs are gitignored and regenerate deterministically from upstream results/ files.
 
 ### Outputs (`results/paper/`)
 | File | Content |
