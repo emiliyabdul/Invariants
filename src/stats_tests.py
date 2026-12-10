@@ -62,6 +62,11 @@ def epsilon_squared(h, n):
     return h / (n - 1)
 
 
+def stratified_epsilon_squared(h_total, n, n_strata):
+    """Effect size for the summed-H statistic, so the bands still apply."""
+    return h_total / (n - n_strata)
+
+
 def median_diff_ci(a, b, n_boot, seed):
     """Bootstrap percentile interval for the difference of two medians."""
     rng = np.random.default_rng(seed)
@@ -200,7 +205,7 @@ def main(clean_path, pca_path, labels_path, y_path, out_dir):
 
     # ---- primary 1: does cluster matter beyond element count? ----
     h_strat, p_strat = stratified_permutation(y, labels, strata, N_PERM, SEED)
-    eps = epsilon_squared(h_strat / len(np.unique(strata)), len(y))
+    eps = stratified_epsilon_squared(h_strat, len(y), len(np.unique(strata)))
     tests.append({"tier": "primary", "test": "stratified permutation (within element count)",
                   "comparison": "all 5 clusters", "statistic": h_strat, "p_raw": p_strat,
                   "p_corrected": p_strat, "effect_size": eps, "effect": effect_band(eps),
@@ -234,7 +239,7 @@ def main(clean_path, pca_path, labels_path, y_path, out_dir):
     # ---- sensitivity A: drop the clusters that failed the 3.5 noise baseline ----
     keep = np.isin(labels, STABLE_CLUSTERS)
     h_s, p_s = stratified_permutation(y[keep], labels[keep], strata[keep], N_PERM, SEED)
-    eps_s = epsilon_squared(h_s / len(np.unique(strata[keep])), int(keep.sum()))
+    eps_s = stratified_epsilon_squared(h_s, int(keep.sum()), len(np.unique(strata[keep])))
     tests.append({"tier": "sensitivity", "test": "stratified permutation, stable clusters only",
                   "comparison": "C1, C2, C4", "statistic": h_s, "p_raw": p_s,
                   "p_corrected": p_s, "effect_size": eps_s, "effect": effect_band(eps_s),
@@ -243,7 +248,7 @@ def main(clean_path, pca_path, labels_path, y_path, out_dir):
     # ---- sensitivity B: drop points sitting on a cluster border ----
     core = silhouette_samples(X_pca, labels) > 0
     h_c, p_c = stratified_permutation(y[core], labels[core], strata[core], N_PERM, SEED)
-    eps_c = epsilon_squared(h_c / len(np.unique(strata[core])), int(core.sum()))
+    eps_c = stratified_epsilon_squared(h_c, int(core.sum()), len(np.unique(strata[core])))
     tests.append({"tier": "sensitivity", "test": "stratified permutation, core points only",
                   "comparison": "silhouette > 0", "statistic": h_c, "p_raw": p_c,
                   "p_corrected": p_c, "effect_size": eps_c, "effect": effect_band(eps_c),
