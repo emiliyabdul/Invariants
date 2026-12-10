@@ -540,11 +540,11 @@ Fixed in advance: α = 0.05, Holm correction, 10,000 permutations, 2,000 bootstr
 ### Results
 | Tier | Test | Effect size | p |
 |---|---|---|---|
-| primary | Stratified permutation (within element count) | **ε² = 0.0334** small | **1/10,001** |
+| primary | Stratified permutation (within element count) | **ε² = 0.200** large | **1/10,001** |
 | primary | Mann-Whitney, C4 vs rest | 0.705 rank-biserial; median gap 48–52 K | < 1e-300 |
 | secondary | Kruskal-Wallis, unstratified | **ε² = 0.632** large | < 1e-300 |
-| sensitivity | Stratified, stable clusters only (C1, C2, C4) | ε² = 0.0110 | 1/10,001 |
-| sensitivity | Stratified, core points only (14,420 of 15,170) | ε² = 0.0296 | 1/10,001 |
+| sensitivity | Stratified, stable clusters only (C1, C2, C4) | ε² = 0.066 medium | 1/10,001 |
+| sensitivity | Stratified, core points only (14,420 of 15,170) | ε² = 0.178 large | 1/10,001 |
 | context | Spearman, `number_of_elements` vs Tc | ρ = 0.699 | < 1e-300 |
 
 No permutation out of 10,000 reached the observed statistic, so the permutation p is reported
@@ -562,16 +562,16 @@ Tc order and element-count order are the same order. Dunn's test: **nine of ten 
 the exception is C0 vs C3** (median gap 0.2 K, CI −0.9 to +1.1, p = 0.23).
 
 ### The headline is a bracket, not a number
-**ε² = 0.632 with no control, ε² = 0.033 with full control.** Report both as bounds rather
+**ε² = 0.632 with no control, ε² = 0.200 with full control.** Report both as bounds rather
 than quoting either alone:
 - **0.632 is an upper bound.** It credits the clustering with everything, including all the
   variance that is really element count.
-- **0.033 is a lower bound.** Stratifying removes *all* variance shared with element count,
+- **0.200 is a lower bound.** Stratifying removes *all* variance shared with element count,
   including variance the clusters may legitimately share with it, so it under-credits them.
 
-The true contribution lies between. What is safe to state is the direction and scale: most of
+The true contribution lies between. What is safe to state is the direction and scale: much of
 the apparent effect is element count, a real remainder survives full control, and that
-remainder is small.
+remainder is substantial.
 
 ### Limitations & caveats to mention
 - **"No families exist" is too strong.** The features are summary statistics of elemental
@@ -594,7 +594,7 @@ remainder is small.
   is stronger than the effect itself.
 - C4 is the headline cluster: the only one beating the noise baseline *and* clearly the hottest.
 - Do not write "the groups differ in Tc (p < 0.001), so we found families". Write the bracket,
-  the small remainder, and the representation caveat.
+  the surviving remainder, and the representation caveat.
 
 ### Figures/tables for the paper
 - `tc_by_cluster_stratified.pdf` — the argument in one picture: inside every element-count

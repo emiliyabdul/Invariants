@@ -12,6 +12,7 @@ from src.stats_tests import (
     kruskal_h,
     median_diff_ci,
     strata_table,
+    stratified_epsilon_squared,
     stratified_permutation,
 )
 
@@ -35,6 +36,32 @@ def test_epsilon_squared_matches_scipy_h():
     y, labels = _no_tie_sample(seed=3)
     reference = kruskal(*[y[labels == c] for c in np.unique(labels)]).statistic
     assert epsilon_squared(reference, len(y)) == pytest.approx(reference / (len(y) - 1))
+
+
+def test_stratified_epsilon_squared_reaches_one_at_its_ceiling():
+    # the best a stratum can do is n_s - 1, so the summed H is at most n - n_strata.
+    # that perfect case has to score 1. if it scores 1 / n_strata instead, the summed
+    # H is being averaged twice and every band below is out of reach.
+    n, n_strata = 600, 6
+    best_possible = n - n_strata
+    assert stratified_epsilon_squared(best_possible, n, n_strata) == pytest.approx(1.0)
+
+
+def test_stratified_epsilon_squared_is_the_mean_of_the_strata():
+    # with strata of equal size the share explained inside strata is exactly the
+    # average of what each stratum explains on its own
+    y, labels = _no_tie_sample(seed=7, n=120, groups=3)
+    strata = np.repeat([0, 1, 2, 3], 30)
+
+    per_stratum = []
+    for s in np.unique(strata):
+        mask = strata == s
+        h = kruskal_h(rankdata(y[mask]), labels[mask])
+        per_stratum.append(epsilon_squared(h, mask.sum()))
+
+    total, _ = stratified_permutation(y, labels, strata, n_perm=1, seed=0)
+    ours = stratified_epsilon_squared(total, len(y), len(np.unique(strata)))
+    assert ours == pytest.approx(np.mean(per_stratum))
 
 
 def test_stratified_permutation_statistic_matches_scipy():
