@@ -56,7 +56,7 @@ def fake_results(tmp_path):
     tests = ["stratified permutation (within element count)", "Kruskal-Wallis (not stratified)",
              "stratified permutation, stable clusters only", "Spearman correlation"]
     pd.DataFrame({"tier": ["x"] * 4, "test": tests, "comparison": ["x"] * 4,
-                  "effect_size": [0.0334, 0.6321, 0.0110, 0.6993], "effect": ["x"] * 4,
+                  "effect_size": [0.2002, 0.6321, 0.0658, 0.6993], "effect": ["x"] * 4,
                   "p_corrected": [1e-4] * 4, "ci_low": [np.nan] * 4, "ci_high": [np.nan] * 4}
                  ).to_csv(r / "stats/tests_table.csv", index=False)
     return r
@@ -70,7 +70,7 @@ def test_main_writes_every_artefact(fake_results, tmp_path):
     assert all((out / f).exists() for f in manifest["paper_file"])
     numbers = (out / "numbers.tex").read_text()
     assert r"\newcommand{\nMaterials}{15,170}" in numbers
-    assert r"\newcommand{\epsStratified}{0.033}" in numbers
+    assert r"\newcommand{\epsStratified}{0.200}" in numbers
     assert r"\newcommand{\ariNull}{0.962}" in numbers
     assert r"\newcommand{\pairsAbsRAboveEight}{5.1}" in numbers
     assert "| nMaterials | 15,170 |" in (out / "numbers.md").read_text()
