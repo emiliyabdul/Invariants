@@ -345,18 +345,13 @@ def main(pca_path, scaled_path, data_dir, out_dir):
 
     run_stability(X_pca, X_scaled, labels_pca, k, out_dir)
     
-# =============================================================================
-# 3.5 Stability check
-#
-# Re-run the partition under seed, bootstrap, K1-vs-K2 and PCA-cut changes, plus
+# Stability check, Re-run the partition under seed, bootstrap, K1-vs-K2 and PCA-cut changes, plus
 # a shuffled-data null that gives the scores a scale. Each run is compared with
-# compute_ari, so cluster IDs never matter; the bootstrap also reports a
-# per-cluster Jaccard, since overall ARI hides one cluster dissolving.
-# =============================================================================
+# compute_ari, the bootstrap also reports a per-cluster Jaccard, since overall ARI hides one cluster dissolving.
 
 N_BOOTSTRAP = 100
 N_REPEATS = 20
-COMPONENT_VARIANTS = (7, 12, 17)  # 80% / 90% / 95% of variance, from pca_info.json
+COMPONENT_VARIANTS = (7, 12, 17)  # 80% / 90% / 95% of variance
 ARI_BANDS = ((0.90, "excellent"), (0.75, "good"), (0.60, "moderate"))
 JACCARD_BANDS = ((0.85, "highly stable"), (0.75, "stable"), (0.60, "uncertain"))
 

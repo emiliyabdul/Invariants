@@ -1,8 +1,5 @@
 """Do the clusters differ in critical temperature, and by how much?
-
-Tests are fixed here before any Tc-by-cluster number is looked at, because
-number_of_elements predicts Tc on its own. The primary test therefore permutes
-within element-count strata; Dunn, effect sizes and two sensitivity runs follow.
+The primary test permutes within element-count strata, Dunn, effect sizes and two sensitivity runs follow.
 """
 import sys
 from pathlib import Path
