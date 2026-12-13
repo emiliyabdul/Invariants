@@ -66,6 +66,13 @@ The dataset used in this project is the UCI Superconductivity dataset \cite{data
 
 The raw dataset contains 81 different features (columns) with the target value, critical temperature ($T_c$), in the 82nd column. The first feature is the number of different elements each superconductor contains. The remaining 80 features are 10 statistical aggregations (mean, weighted mean, geometric mean, weighted geometric mean, entropy, weighted entropy, range, weighted range, standard deviation, and weighted standard deviation) computed across 8 fundamental atomic properties of the elements each material is built from: atomic mass (AMU), first ionisation energy (kJ/mol), atomic radius (pm), density ($\mathrm{kg/m^3}$), electron affinity (kJ/mol), fusion heat (kJ/mol), thermal conductivity ($\mathrm{W/(m\,K)}$), and valence (dimensionless). As mentioned earlier, the response variable is the superconducting critical temperature ($T_c$), measured in Kelvin (K). Its distribution is right-skewed with a secondary peak around 80--90, which motivates the use of rank-based statistical tests later in the analysis.
 
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=1\linewidth]{figures/fig_target_distribution.pdf}
+  \caption{Distribution of critical temperature}
+  \label{fig:target_distr}
+\end{figure}
+
 Because of Hamidieh's pre-filtering, the downloaded dataset contains zero missing values across all 21,263 rows. During further data cleaning in this project, 66 exact duplicates were dropped and repeated entries of identical materials were merged (8,401 rows consolidated into 2,374 using the median $T_c$), leaving a final working dataset of 15,170 unique materials. Also, values more than 4 standard deviations from the mean are flagged but still kept in the data.
 % ---------------------------------------------------------------------------
 
@@ -74,7 +81,20 @@ All data processing and statistical analyses were implemented in Python 3.11 ins
 
 Before clustering, the 81 atomic features were standardised to zero mean and unit variance (\texttt{StandardScaler}). The number of elements is itself one of these 81 clustering features. Because k-means relies on Euclidean distances, the features with large numerical scales, if not standardised, would dominate smaller-scale features regardless of their physical relevance. Many of these 81 features are also strongly correlated in blocks and carry overlapping information. Therefore, we applied Principal Component Analysis (PCA) to transform them into orthogonal components ordered by explained variance. Following a 90\% explained-variance threshold fixed prior to inspecting the data, we retained the first 12 principal components, which together explain 90.9\% of the total variance without tuning the model to achieve a preferred outcome. Importantly, the critical temperature ($T_c$) was completely excluded from both standardisation and PCA, so that cluster formation would not be circularly influenced by the target variable.
 
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{figures/fig_pca_variance.pdf}
+  \caption{PCA explaining 90\% of variance.}
+  \label{fig:pca_variance}
+\end{figure}
+
 To group the materials based on their chemical and physical descriptors, we applied k-means clustering (\texttt{KMeans}, \texttt{n\_init}=20) across a range of $k=2$ to $10$ clusters. Because k-means always partitions data into $k$ groups even when no natural clusters exist, we evaluated candidate values of $k$ using the inertia elbow, the silhouette score (\texttt{compute\_silhouette}, on a random subsample of 5,000 materials), and run-to-run clustering agreement. Although the silhouette score was highest at $k=2$, we selected $k=5$ as a deliberate modelling choice because it avoids merging too many regimes as in $k = 2$ or $k = 3$, while avoiding the drop in preprocessing agreement seen at $k = 4$ and the drop in seed agreement seen at $k = 6$ (\ref{fig:k_selection}). We tested the reliability of this solution with three stability checks: varying random initialisations (to check whether the algorithm converges to the same partition), bootstrap resampling (to test sensitivity to small changes in the dataset), and comparing clustering with and without PCA (to check dependence on dimensionality reduction). Agreement between clusterings was measured using the Adjusted Rand Index (\texttt{compute\_ari}, ARI), where 1 indicates identical partitions and 0 represents random chance, after aligning arbitrary cluster labels with the Hungarian algorithm (\texttt{linear\_sum\_assignment}). Finally, we built a null baseline by shuffling each principal-component score column independently---destroying all real multivariate structure---and repeating the bootstrap stability test. Because this shuffled baseline achieved nearly the same overall ARI as the real data (0.962 vs.\ 0.964), a high ARI alone does not prove real structure; evaluating individual clusters against this baseline showed that only the largest cluster, C4, clearly exceeded random expectation.
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{pca_clusters_grid.pdf}
+  \caption{The clusters.}
+  \label{fig:clusters}
+\end{figure}
 
 Exploratory histograms and Q--Q plots (\texttt{eda.py}) revealed that $T_c$ has a skewed, bimodal distribution, meaning parametric tests that assume normality are inappropriate. Instead, we used non-parametric, rank-based methods that depend only on the ordering of values. Furthermore, Spearman rank correlation (\texttt{spearmanr}) confirmed that the number of elements in a compound strongly predicts $T_c$ on its own. To isolate the effect of the clusters beyond element count, we performed a stratified permutation test: materials were grouped by element count, clipped to the range 2 to 7, and $T_c$ values were randomly shuffled 10,000 times within each element-count group while keeping cluster labels fixed, measuring how often randomised data separated the clusters as strongly as the real data. For secondary comparisons, we used the Kruskal--Wallis test (\texttt{kruskal}) to check for overall differences across clusters, pairwise Dunn post-hoc tests with Holm correction to control false positives across multiple comparisons, and the Mann--Whitney U test (\texttt{mannwhitneyu}) to compare cluster C4 against all remaining materials. Because sample sizes of roughly 15,000 materials yield tiny p-values even for negligible differences, we also computed rank-based effect sizes ($\varepsilon^2$) and confidence intervals to measure practical significance. Finally, we ran two sensitivity analyses---repeating the main test using only the three more stable clusters and using only core points with positive silhouette scores---to verify that our conclusions do not depend on unstable groups or boundary points.
 % ---------------------------------------------------------------------------
@@ -102,13 +122,6 @@ Evaluating run-to-run agreement across changes in random seed, standardisation v
 
 \paragraph{Critical temperature by cluster.}
 Comparing critical temperature ($T_c$) across the five clusters shows that median $T_c$ increases from 3.5~K (IQR 1.6--6.9~K) in Cluster 2, through 7.7~K (IQR 3.8--14.8~K) in Cluster 3 and 7.9~K (IQR 3.5--17.7~K) in Cluster 0, to 56.5~K (IQR 28.1--82.0~K) in Cluster 4 and 73.0~K (IQR 38.8--90.3~K) in Cluster 1 (Table~\ref{tab:clusters}, Figure~\ref{fig:tc_by_cluster}). Median element counts rise in parallel across the same ordering (2, 4, 4, 5, and 6 elements, respectively; Table~\ref{tab:clusters}). Overall $T_c$ differs significantly across clusters (Kruskal--Wallis $H = 9{,}588$, $p < 0.001$), and post-hoc pairwise Dunn tests with Holm correction separate 9 of the 10 cluster pairs ($p < 0.05$), leaving only Cluster 0 and Cluster 3 not significantly different (7.9~K vs.\ 7.7~K, $p = 0.23$; 95\% bootstrap CI of the median difference $-0.9$ to $1.1$~K). The median $T_c$ of Cluster 4 exceeds that of all other materials by 48 to 52~K (95\% bootstrap CI).
-
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\linewidth]{fig_pca_clusters.pdf}
-  \caption{The clusters in the first two principal components.}
-  \label{fig:pca_clusters}
-\end{figure}
 
 \begin{figure}[t]
   \centering
@@ -177,11 +190,15 @@ One of the most important results of this work is the separation between the low
 However, element count alone is not enough to explain the observed differences. The stratified permutation test demonstrated that cluster-associated differences in critical temperatures remain statistically significant after controlling for the number of elements the samples include. The effect size falls from 0.63 to 0.20 once element count is controlled, so much of the apparent separation reflects element count, although a substantial remainder survives. The two values are not directly comparable, because the second measures variance within element-count groups. Additionally, the comparison within individual element count categories shows that C1 and C4 generally consist of higher median critical temperature than the lower temperature clusters. This suggests that the combinations of atomic properties represented by cluster membership contain additional information beyond simple compositional complexity. But the present analysis established an association rather than a causal relationship, and it does not identify which individual atomic properties are responsible for the differences.
 
 An important limitation concerns the stability of the clustering solution. Although the overall agreement between repeated clustering experiments was high, which was shown with ARI $\approx 0.96$, the shuffled data baseline produced a similarly high value, which was 0.962. This demonstrates that overall agreement alone is not enough to establish meaningful cluster structure. The individual cluster bootstrap analysis provides a more informative result. Cluster 4 exceeded the random baseline, whereas the remaining clusters showed varying degrees of instability. Consequently, the interpretation of C4 is more strongly supported than that of the other individual groups. The difference between C0 and C3 should also be treated cautiously, particularly because their median critical temperatures are very similar and their pairwise comparison was not statistically significant.
-
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{fig_pca_clusters.pdf}
+  \caption{The clusters in the first two principal components.}
+  \label{fig:pca_clusters}
+\end{figure}
 Several improvements could be applied in future research. Firstly, alternative clustering algorithms, such as hierarchical clustering and density-based methods, could be investigated to determine whether they identify more clearly separated or stable material groups, since the method we applied did not give clearly separated boundaries between clusters. Secondly, further analysis of the individual atomic descriptors could help identify which physical properties contribute most strongly to the difference between high and low temperature superconductors. Finally, using additional information about crystal structures, bonding characteristics, and electronic properties, which are the physical and chemical properties of the matter we didn't use in the raw data of this experiment, could provide a more physically meaningful understanding of the relationship observed in the dataset.
 
 Overall, the findings indicate that chemical and atomic property descriptors contain information about superconductor critical temperature that extends beyond the number of constituent elements. Also, the stability analysis limits the extent to which all five clusters can be interpreted as genuine material families. The persistent difference in critical temperature, particularly that associated with C4 and C1, provides a promising basis for future investigation.
-
 % ---------------------------------------------------------------------------
 \section{Conclusion}\label{sec:conclusion}
 This study aimed to find whether superconducting materials can be grouped according to their atomic and chemical properties and whether these groups show different critical temperatures. The results of the work demonstrated that cluster membership remains significantly associated with critical temperature, suggesting that combinations of atomic properties contain additional information about superconducting behavior. However, the stability of individual clusters varies. The findings provide evidence that data-driven grouping can help get meaningful patterns in superconducting materials.
