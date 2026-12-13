@@ -8,6 +8,7 @@
 \usepackage{booktabs}
 \usepackage{xcolor}
 \usepackage{tcolorbox}
+\usepackage{float}
 
 \definecolor{guide}{RGB}{110,120,130}
 \newcommand{\guidance}[1]{\par{\small\color{guide}\textit{Guidance: #1}}\par\medskip}
@@ -103,7 +104,7 @@ Exploratory histograms and Q--Q plots (\texttt{eda.py}) revealed that $T_c$ has 
 \paragraph{Clustering picture.}
 Applying k-means clustering with $k = 5$ on the 12 principal components partitioned the 15,170 materials into five groups of unequal size: Cluster 0 ($n = 1{,}852$), Cluster 1 ($n = 1{,}491$), Cluster 2 ($n = 3{,}442$), Cluster 3 ($n = 2{,}251$), and Cluster 4 ($n = 6{,}134$). Projected onto the first two principal components ($\mathrm{PC}_1$ and $\mathrm{PC}_2$, which capture roughly half of the total variance), the materials form a continuous cloud without sharp gaps (Figure~\ref{fig:pca_clusters}): Cluster 2 lies on the left, Clusters 1 and 4 sit on the lower right, and Clusters 0 and 3 overlap in the centre. Across $k = 2$ to $10$, clustering inertia falls smoothly without a sharp bend at $k = 5$, and the mean silhouette score at $k = 5$ is 0.29 (down from 0.38 at $k = 2$), while seed and preprocessing agreement (ARI) is near 1.00 at $k = 5$ while preprocessing agreement drops at $k = 4$ and seed agreement drops at $k = 6$ (Figure~\ref{fig:k_selection}). The partition at $k = 8$ also shows high agreement and a slightly higher silhouette score (0.30); we keep $k = 5$ as the coarser partition with fewer groups to interpret.
 
-\begin{figure}[t]
+\begin{figure}[H]
   \centering
   \includegraphics[width=\linewidth]{fig_k_selection.pdf}
   \caption{The basis for choosing k = 5.}
@@ -113,7 +114,7 @@ Applying k-means clustering with $k = 5$ on the 12 principal components partitio
 \paragraph{Choice and stability.}
 Evaluating run-to-run agreement across changes in random seed, standardisation versus PCA preprocessing, bootstrap resampling, and the number of PCA components yields Adjusted Rand Index (ARI) values close to 1.00 (Figure~\ref{fig:stability}, left panel). However, repeating the bootstrap check on column-shuffled data with no multivariate structure (\texttt{null\_bootstrap}) also produces a high ARI of approximately 0.96 (Figure~\ref{fig:stability}, left panel). Measuring per-cluster membership retention across 100 bootstrap resamples via Jaccard overlap (Figure~\ref{fig:stability}, right panel) shows that only Cluster 4 remains consistently above the dashed noise-baseline threshold (``worst a noise cluster manages''), whereas Cluster 1 and Cluster 2 occasionally dip below it and Cluster 0 and Cluster 3 drop as low as approximately 0.25 and 0.40.
 
-\begin{figure}[t]
+\begin{figure}[H]
   \centering
   \includegraphics[width=\linewidth]{figures/fig_stability.pdf}
   \caption{Stability of the clusters.}
@@ -123,7 +124,7 @@ Evaluating run-to-run agreement across changes in random seed, standardisation v
 \paragraph{Critical temperature by cluster.}
 Comparing critical temperature ($T_c$) across the five clusters shows that median $T_c$ increases from 3.5~K (IQR 1.6--6.9~K) in Cluster 2, through 7.7~K (IQR 3.8--14.8~K) in Cluster 3 and 7.9~K (IQR 3.5--17.7~K) in Cluster 0, to 56.5~K (IQR 28.1--82.0~K) in Cluster 4 and 73.0~K (IQR 38.8--90.3~K) in Cluster 1 (Table~\ref{tab:clusters}, Figure~\ref{fig:tc_by_cluster}). Median element counts rise in parallel across the same ordering (2, 4, 4, 5, and 6 elements, respectively; Table~\ref{tab:clusters}). Overall $T_c$ differs significantly across clusters (Kruskal--Wallis $H = 9{,}588$, $p < 0.001$), and post-hoc pairwise Dunn tests with Holm correction separate 9 of the 10 cluster pairs ($p < 0.05$), leaving only Cluster 0 and Cluster 3 not significantly different (7.9~K vs.\ 7.7~K, $p = 0.23$; 95\% bootstrap CI of the median difference $-0.9$ to $1.1$~K). The median $T_c$ of Cluster 4 exceeds that of all other materials by 48 to 52~K (95\% bootstrap CI).
 
-\begin{figure}[t]
+\begin{figure}[H]
   \centering
   \includegraphics[width=\linewidth]{figures/fig_tc_by_cluster.pdf}
   \caption{Critical temperature by clusters.}
@@ -133,14 +134,14 @@ Comparing critical temperature ($T_c$) across the five clusters shows that media
 \paragraph{Controlling for element count.}
 Because the number of elements per compound correlates strongly with $T_c$ on its own (Spearman $\rho = 0.70$, $p < 0.001$) and varies across clusters, we stratified materials by element count from 2 to 7 elements (counts outside this range were folded into the end groups; Figure~\ref{fig:tc_stratified}). Within individual element-count panels (3 to 6 elements, where these clusters are present), higher-$T_c$ clusters such as Cluster 1 and Cluster 4 still maintain higher median $T_c$ values than Clusters 0, 2, and 3 (Figure~\ref{fig:tc_stratified}).
 
-\begin{figure}[t]
+\begin{figure}[H]
   \centering
   \includegraphics[width=\linewidth]{figures/fig_tc_stratified.pdf}
   \caption{Critical temperature stratified.}
   \label{fig:tc_stratified}
 \end{figure}
 
-\begin{table}[t]
+\begin{table}[H]
   \centering
   \caption{Summary of the tests}  
   \label{tab:tests}
@@ -163,7 +164,7 @@ Because the number of elements per compound correlates strongly with $T_c$ on it
 In the stratified permutation test (10,000 shuffles within element-count strata), the observed cluster separation exceeds all randomised permutations, hitting the test's $p$-value floor ($p < 10^{-4}$; Table~\ref{tab:tests}). Without controlling for element count, cluster membership accounts for $\varepsilon^2 = 0.63$ of the rank variance in $T_c$; after controlling for element count, it accounts for $\varepsilon^2 = 0.20$ of the rank variance within element-count groups (Table~\ref{tab:tests}). Repeating the stratified analysis on the three more stable clusters only (C1, C2, and C4; $n = 11{,}067$) and on core points with positive silhouette scores ($n = 14{,}420$) again gives $p < 10^{-4}$, with $\varepsilon^2 = 0.066$ and $0.178$, respectively (Table~\ref{tab:tests}).
 
 
-\begin{table}[t]
+\begin{table}[H]
   \centering
   \caption{Summary of the five k-means clusters}  % write what the table shows, in your own words
   \label{tab:clusters}
@@ -189,13 +190,15 @@ One of the most important results of this work is the separation between the low
 
 However, element count alone is not enough to explain the observed differences. The stratified permutation test demonstrated that cluster-associated differences in critical temperatures remain statistically significant after controlling for the number of elements the samples include. The effect size falls from 0.63 to 0.20 once element count is controlled, so much of the apparent separation reflects element count, although a substantial remainder survives. The two values are not directly comparable, because the second measures variance within element-count groups. Additionally, the comparison within individual element count categories shows that C1 and C4 generally consist of higher median critical temperature than the lower temperature clusters. This suggests that the combinations of atomic properties represented by cluster membership contain additional information beyond simple compositional complexity. But the present analysis established an association rather than a causal relationship, and it does not identify which individual atomic properties are responsible for the differences.
 
-An important limitation concerns the stability of the clustering solution. Although the overall agreement between repeated clustering experiments was high, which was shown with ARI $\approx 0.96$, the shuffled data baseline produced a similarly high value, which was 0.962. This demonstrates that overall agreement alone is not enough to establish meaningful cluster structure. The individual cluster bootstrap analysis provides a more informative result. Cluster 4 exceeded the random baseline, whereas the remaining clusters showed varying degrees of instability. Consequently, the interpretation of C4 is more strongly supported than that of the other individual groups. The difference between C0 and C3 should also be treated cautiously, particularly because their median critical temperatures are very similar and their pairwise comparison was not statistically significant.
-\begin{figure}[t]
+\begin{figure}[H]
   \centering
   \includegraphics[width=\linewidth]{fig_pca_clusters.pdf}
   \caption{The clusters in the first two principal components.}
   \label{fig:pca_clusters}
 \end{figure}
+
+An important limitation concerns the stability of the clustering solution. Although the overall agreement between repeated clustering experiments was high, which was shown with ARI $\approx 0.96$, the shuffled data baseline produced a similarly high value, which was 0.962. This demonstrates that overall agreement alone is not enough to establish meaningful cluster structure. The individual cluster bootstrap analysis provides a more informative result. Cluster 4 exceeded the random baseline, whereas the remaining clusters showed varying degrees of instability. Consequently, the interpretation of C4 is more strongly supported than that of the other individual groups. The difference between C0 and C3 should also be treated cautiously, particularly because their median critical temperatures are very similar and their pairwise comparison was not statistically significant.
+
 Several improvements could be applied in future research. Firstly, alternative clustering algorithms, such as hierarchical clustering and density-based methods, could be investigated to determine whether they identify more clearly separated or stable material groups, since the method we applied did not give clearly separated boundaries between clusters. Secondly, further analysis of the individual atomic descriptors could help identify which physical properties contribute most strongly to the difference between high and low temperature superconductors. Finally, using additional information about crystal structures, bonding characteristics, and electronic properties, which are the physical and chemical properties of the matter we didn't use in the raw data of this experiment, could provide a more physically meaningful understanding of the relationship observed in the dataset.
 
 Overall, the findings indicate that chemical and atomic property descriptors contain information about superconductor critical temperature that extends beyond the number of constituent elements. Also, the stability analysis limits the extent to which all five clusters can be interpreted as genuine material families. The persistent difference in critical temperature, particularly that associated with C4 and C1, provides a promising basis for future investigation.
