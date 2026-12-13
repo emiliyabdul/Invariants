@@ -30,33 +30,38 @@ def compute_inertia(X, labels, centroids):
     inertia = float(np.sum((X-centroids[labels])**2))
     return inertia
 
-
-def compute_silhouette(X, labels, sample_size=5000,seed= SEED):
-    """Mean silhouette score on a deterministic subsample."""
-
+def _pointwise_silhouette(X, labels, sample_size=5000, seed=SEED):
+    """Compute pointwise silhouette scores s on a deterministic subsample."""
     if len(X) > sample_size:
         rng = np.random.default_rng(seed)
         idx = rng.choice(len(X), size=sample_size, replace=False)
         X, labels = X[idx], labels[idx]
-        
-    dist = cdist(X, X, metric="euclidean")
+
     unique_labels = np.unique(labels)
     if len(unique_labels) < 2:
-        return 0.0
-    
+        return np.zeros(len(X)), labels
+
+    dist = cdist(X, X, metric="euclidean")
     a = np.zeros(len(X))
     b = np.full(len(X), np.inf)
-    
+
     for c in unique_labels:
-        mask = labels == c
-        other = ~mask
+        mask = labels == c   # points in c cluster
+        other = ~mask        # points outside of c cluster
         if mask.sum() > 1:
+            # Exclude distance to itself
             a[mask] = dist[np.ix_(mask, mask)].sum(axis=1) / (mask.sum() - 1)
         if other.any():
-            mean_to_c = dist[np.ix_(other, mask)].mean(axis=1)
-            b[other] = np.minimum(b[other], mean_to_c)
+            # Nearest-cluster mean distance
+            b[other] = np.minimum(b[other], dist[np.ix_(other, mask)].mean(axis=1))
 
     s = (b - a) / np.maximum(a, b)
+    return s, labels
+
+
+def compute_silhouette(X, labels, sample_size=5000, seed=SEED):
+    """Mean silhouette score on a deterministic subsample."""
+    s, _ = _pointwise_silhouette(X, labels, sample_size=sample_size, seed=seed)
     return float(np.mean(s))
 
 
@@ -108,34 +113,6 @@ def fit_kmeans(X, k, seed = SEED, n_init = N_INIT):
     return  km.labels_, km.cluster_centers_
 
 
-def silhouette_per_cluster(X, labels, k, sample_size):
-    """Mean silhouette and share of badly placed points, for each cluster separately.
-
-    compute_silhouette() above averages over every point, which hides that one cluster
-    can be solid while another is mush. Same subsample and same formula, kept per point.
-    """
-    rng = np.random.default_rng(SEED)
-    idx = rng.choice(len(X), size=sample_size, replace=False) if len(X) > sample_size else np.arange(len(X))
-    dist = cdist(X[idx], X[idx], metric="euclidean")
-    lab = labels[idx]
-
-    a = np.zeros(len(idx))
-    b = np.full(len(idx), np.inf)
-    for c in range(k):
-        mask = lab == c
-        other = ~mask
-        if mask.sum() > 1:
-            a[mask] = dist[np.ix_(mask, mask)].sum(axis=1) / (mask.sum() - 1)
-        if other.any():
-            b[other] = np.minimum(b[other], dist[np.ix_(other, mask)].mean(axis=1))
-    s = (b - a) / np.maximum(a, b)
-
-    return pd.DataFrame([{"cluster": c, "n_sampled": int((lab == c).sum()),
-                          "mean_silhouette": s[lab == c].mean(),
-                          "share_negative": float((s[lab == c] < 0).mean())}
-                         for c in range(k)])
-
-
 def evaluate_k_range(X_pca, X_scaled, k_range= K_RANGE, seed= SEED, n_init=N_INIT,):
     """Run k sweep computing inertia, silhouette, seed ARI/agreement, and K1-vs-K2 ARI/agreement."""    
     
@@ -161,6 +138,20 @@ def evaluate_k_range(X_pca, X_scaled, k_range= K_RANGE, seed= SEED, n_init=N_INI
 
     return pd.DataFrame(rows)
      
+
+def silhouette_per_cluster(X, labels, k, sample_size=5000, seed=SEED):
+    """Mean silhouette and share of badly placed points, for each cluster separately."""
+    s, lab = _pointwise_silhouette(X, labels, sample_size=sample_size, seed=seed)
+    return pd.DataFrame([
+        {
+            "cluster": c,
+            "n_sampled": int((lab == c).sum()),
+            "mean_silhouette": float(s[lab == c].mean()) if (lab == c).any() else 0.0,
+            "share_negative": float((s[lab == c] < 0).mean()) if (lab == c).any() else 0.0,
+        }
+        for c in range(k)
+    ])     
+
      
 def _style_ax(ax) -> None:
     """Apply consistent project spine and grid styling."""
